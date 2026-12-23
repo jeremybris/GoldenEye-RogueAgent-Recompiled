@@ -37,6 +37,7 @@
 #include "gpu/capture.h"
 #include "gpu/render_hooks.h"
 #include "gpu/shader_builds.h"
+#include "gpu/shader_store.h"
 #include "gpu/shaders.h"
 #include "gpu/texture.h"
 #include "gpu/texturedumper.h"
@@ -399,6 +400,7 @@ private:
     void BuildPipelineKey(const State& s, const Assembled& a, uint64_t vh, uint64_t ph, PsoKey& k);
     ID3D12PipelineState* EnsurePipeline(const PsoKey& k, bool wait);
     void PostPipeline(const PsoKey& k, uint64_t hash);
+    void PostStoredPipelines();
     void TakeBuiltPipelines();
     ComPtr<ID3D12PipelineState> CreatePipeline(const PsoKey& k);
     void FillPipelineDesc(const PsoKey& k, ID3DBlob* vs, ID3DBlob* ps, D3D12_GRAPHICS_PIPELINE_STATE_DESC& d) const;
@@ -690,6 +692,7 @@ bool D3D12Backend::Init(uint32_t width, uint32_t height) {
     LoadSettings();
     Begin();
     if (hooks_) hooks_->Reset(*this);
+    PostStoredPipelines();
     LOGI("d3d12: %ux%u guest, %ux%u window, render scale %.3f", width, height, bb_w_, bb_h_, scale_);
     return true;
 }
@@ -1734,16 +1737,15 @@ ID3D12PipelineState* D3D12Backend::EnsurePipeline(const PsoKey& k, bool wait) {
     auto it = psos_.find(h);
     if (it != psos_.end()) return it->second.Get();
     if (app::Get().async_shaders && !wait && !cap_.file) {
+        unfinished_ = true;
         PostPipeline(k, h);
         return nullptr;
     }
     PerfScope perf_compile{g_perf.compile};
-    g_perf.psos++;
     return (psos_[h] = CreatePipeline(k)).Get();
 }
 
 void D3D12Backend::PostPipeline(const PsoKey& k, uint64_t hash) {
-    unfinished_ = true;
     if (!building_.insert(hash).second) return;
     PostBuild([this, k, hash] {
         ComPtr<ID3D12PipelineState> pso = CreatePipeline(k);
@@ -1753,11 +1755,23 @@ void D3D12Backend::PostPipeline(const PsoKey& k, uint64_t hash) {
     });
 }
 
+// the pipelines earlier runs drew with are made while the game starts, not when they are first drawn
+void D3D12Backend::PostStoredPipelines() {
+    if (!app::Get().async_shaders) return;
+    for (const std::vector<uint8_t>& data : D3D12Pipelines().All()) {
+        PsoKey k;
+        if (data.size() != sizeof(k)) continue;
+        std::memcpy(&k, data.data(), sizeof(k));
+        if (shaders_.Stored(k.vs) && shaders_.Stored(k.ps)) PostPipeline(k, Hash(&k, sizeof(k)));
+    }
+}
+
 void D3D12Backend::TakeBuiltPipelines() {
     std::lock_guard lock(built_lock_);
     built_ready_ = false;
     for (auto& [hash, pso] : built_) {
         // one a waiting draw made meanwhile stays, command lists hold it
+        g_perf.psos++;
         psos_.emplace(hash, std::move(pso));
         building_.erase(hash);
     }
@@ -1766,8 +1780,8 @@ void D3D12Backend::TakeBuiltPipelines() {
 
 // any thread
 ComPtr<ID3D12PipelineState> D3D12Backend::CreatePipeline(const PsoKey& k) {
-    ID3DBlob* vs = shaders_.Code(k.vs);
-    ID3DBlob* ps = shaders_.Code(k.ps);
+    ID3DBlob *vs, *ps;
+    shaders_.Both(k.vs, k.ps, vs, ps);
     if (!vs || !ps) return nullptr;
     D3D12_INPUT_ELEMENT_DESC el[16];
     uint32_t n = FillInputLayout(k, el);
@@ -1777,6 +1791,7 @@ ComPtr<ID3D12PipelineState> D3D12Backend::CreatePipeline(const PsoKey& k) {
     if (k.topo == uint32_t(Topology::Points)) ExpandPoints(d, k.sprite);
     ComPtr<ID3D12PipelineState> pso;
     if (FAILED(dev_->CreateGraphicsPipelineState(&d, IID_PPV_ARGS(&pso)))) LOGE("d3d12: pipeline creation failed");
+    else D3D12Pipelines().Add(Hash(&k, sizeof(k)), &k, sizeof(k));
     return pso;
 }
 
@@ -3106,11 +3121,9 @@ void D3D12Backend::Present(const Surface& front) {
     auto now = std::chrono::steady_clock::now();
     bool hold = unfinished_ && now - shown_t_ < kHoldMax;
     unfinished_ = false;
+    g_perf.held += hold;
     if (!hold) {
-        bool vsync = app::Get().vsync;
-        auto perf_swap = PerfClock::now();
-        swap_->Present(vsync ? 1 : 0, !vsync && tearing_ ? DXGI_PRESENT_ALLOW_TEARING : 0);
-        g_perf.swap += PerfMs(perf_swap);
+        PresentFrame(swap_.Get(), tearing_);
         shown_t_ = now;
     }
 

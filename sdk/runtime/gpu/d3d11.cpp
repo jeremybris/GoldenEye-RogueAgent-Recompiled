@@ -1579,8 +1579,8 @@ const Program* D3D11Backend::EnsureProgram(const PsoKey& k, bool wait) {
     PerfScope perf_compile{g_perf.compile};
     g_perf.psos++;
     Program& p = programs_[key];
-    ID3DBlob* vs = shaders_.Code(k.vs);
-    ID3DBlob* ps = shaders_.Code(k.ps);
+    ID3DBlob *vs, *ps;
+    shaders_.Both(k.vs, k.ps, vs, ps);
     if (!vs || !ps) return &p;
     ComPtr<ID3D11VertexShader>& v = vs_[k.vs];
     if (!v) dev_->CreateVertexShader(vs->GetBufferPointer(), vs->GetBufferSize(), nullptr, &v);
@@ -2436,11 +2436,9 @@ void D3D11Backend::Present(const Surface& front) {
     auto now = std::chrono::steady_clock::now();
     bool hold = unfinished_ && now - shown_t_ < kHoldMax;
     unfinished_ = false;
+    g_perf.held += hold;
     if (!hold) {
-        bool vsync = app::Get().vsync;
-        auto perf_swap = PerfClock::now();
-        swap_->Present(vsync ? 1 : 0, !vsync && tearing_ ? DXGI_PRESENT_ALLOW_TEARING : 0);
-        g_perf.swap += PerfMs(perf_swap);
+        PresentFrame(swap_.Get(), tearing_);
         shown_t_ = now;
     }
     // a flip model present unbinds the back buffer

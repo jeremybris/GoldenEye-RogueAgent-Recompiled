@@ -792,9 +792,69 @@ DrawnRect ReadDrawnRect(uint32_t src_rects, uint32_t dst_points, uint32_t i) {
 // a guest coordinate read as unsigned, times the host scale
 UINT ScaleUnsigned(int32_t v, float sc) { return UINT(uint32_t(v) * sc); }
 
+// perf diagnostic: how long each frame stayed on the screen, by the display's own clock, a line a second. Refreshes are
+// no measure: a variable rate screen follows the game
+static void LogShown(IDXGISwapChain* swap) {
+    static UINT present = 0, counts[32] = {}, n = 0;
+    static int64_t at = 0;
+    DXGI_FRAME_STATISTICS st{};
+    if (FAILED(swap->GetFrameStatistics(&st)) || st.PresentCount == present) return;
+    LARGE_INTEGER hz;
+    QueryPerformanceFrequency(&hz);
+    if (st.PresentCount == present + 1) {
+        double ms = double(st.SyncQPCTime.QuadPart - at) * 1000 / double(hz.QuadPart);
+        counts[std::clamp(int(ms + 0.5), 0, 31)]++;
+        n++;
+    }
+    present = st.PresentCount;
+    at = st.SyncQPCTime.QuadPart;
+    if (n < 60) return;
+    std::string line;
+    for (int i = 0; i < 32; i++) {
+        if (counts[i]) line += " " + std::to_string(i) + "ms x" + std::to_string(counts[i]);
+    }
+    LOGR("frames on screen for:%s", line.c_str());
+    std::memset(counts, 0, sizeof(counts));
+    n = 0;
+}
+
+void PresentFrame(IDXGISwapChain* swap, bool tearing) {
+    bool vsync = app::Get().vsync;
+    auto t = PerfClock::now();
+    swap->Present(vsync ? 1 : 0, !vsync && tearing ? DXGI_PRESENT_ALLOW_TEARING : 0);
+    g_perf.swap += PerfMs(t);
+    if (diag::Perf()) LogShown(swap);
+}
+
+// a frame that came late, with what the render thread and the title's thread did in it
+static void LogLateFrame(const Perf& was, double ms) {
+    const Perf& p = g_perf;
+    static int64_t capture_was = 0, wait_was = 0;
+    int64_t capture = g_perf_capture_ns.load(), wait = g_perf_wait_ns.load();
+    // the counters start again each second
+    double recording = (capture >= capture_was ? capture - capture_was : capture) / 1e6;
+    double waiting = (wait >= wait_was ? wait - wait_was : wait) / 1e6;
+    capture_was = capture;
+    wait_was = wait;
+    constexpr double kLateMs = 22;
+    if (ms < kLateMs && p.held == was.held) return;
+    LOGR("late frame: %.1f ms%s | draw %.1f (upload %.1f compile %.1f) copy %.1f sync %.1f swap %.1f wait %.1f present %.1f | "
+         "title recording %.1f waiting %.1f | %llu new tex, %llu tex uploads %.1f MB, %llu new targets, %llu psos",
+         ms, p.held != was.held ? " NOT SHOWN" : "", p.draw - was.draw, p.texup - was.texup, p.compile - was.compile,
+         p.copy - was.copy, p.sync - was.sync, p.swap - was.swap, p.wait - was.wait, p.present - was.present, recording, waiting,
+         (unsigned long long)(p.newtex - was.newtex), (unsigned long long)(p.texups - was.texups),
+         double(p.texup_bytes - was.texup_bytes) / 1048576.0, (unsigned long long)(p.targets - was.targets),
+         (unsigned long long)(p.psos - was.psos));
+}
+
 void LogPerf() {
     static PerfClock::time_point perf_start = PerfClock::now();
     static uint64_t perf_frames = 0;
+    static PerfClock::time_point last = perf_start;
+    static Perf was;
+    LogLateFrame(was, PerfMs(last));
+    last = PerfClock::now();
+    was = g_perf;
     perf_frames++;
     double el = PerfMs(perf_start);
     if (el >= 1000.0) {
@@ -822,7 +882,7 @@ void LogPerf() {
              p.sig_bytes / n / 1048576.0, p.texups / n, p.texup_bytes / n / 1048576.0, p.newtex / n,
              p.targets / n, p.rtups / n, p.shrinks / n, p.syncs / n, p.lates / n,
              (unsigned long long)p.shaders, (unsigned long long)p.psos);
-        g_perf = Perf{};
+        g_perf = was = Perf{};
         perf_start = PerfClock::now();
         perf_frames = 0;
     }

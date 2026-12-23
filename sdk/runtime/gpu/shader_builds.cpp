@@ -8,6 +8,7 @@
 #include <thread>
 
 #include "core/log.h"
+#include "gpu/shader_store.h"
 #include "gpu/shaders.h"
 
 using Microsoft::WRL::ComPtr;
@@ -51,7 +52,7 @@ void Run() {
 void StartThreads() {
     // the title's thread, the render thread and audio keep theirs
     int cores = int(std::thread::hardware_concurrency());
-    int n = std::clamp(cores - 3, 1, 4);
+    int n = std::clamp(cores / 2, 1, 8);
     for (int i = 0; i < n; i++) std::thread(Run).detach();
     LOGR("Shader build threads: %d", n);
 }
@@ -72,8 +73,10 @@ void PostBuild(std::function<void()> job) {
 void DropBuilds() {
     Pool& p = Builds();
     std::unique_lock lock(p.lock);
-    p.jobs.clear();
-    p.idle.wait(lock, [&] { return p.running == 0; });
+    p.idle.wait(lock, [&] {
+        p.jobs.clear();  // each time: a running job may post another
+        return p.running == 0;
+    });
 }
 
 ComPtr<ID3DBlob> ShaderBuilds::CompileDxbc(const std::string& src, const std::string& entry,
@@ -87,6 +90,12 @@ ComPtr<ID3DBlob> ShaderBuilds::CompileDxbc(const std::string& src, const std::st
     return nullptr;
 }
 
+void ShaderBuilds::Both(uint64_t first, uint64_t second, ID3DBlob*& a, ID3DBlob*& b) {
+    if (!Ready(first) && !Ready(second)) PostBuild([this, second] { Code(second); });
+    a = Code(first);
+    b = Code(second);  // here when no build thread took it yet
+}
+
 uint64_t ShaderBuilds::Register(std::string src, const char* entry, const char* profile) {
     // one source can hold several entry points
     uint64_t profile_seed = Hash(profile, std::strlen(profile));
@@ -94,12 +103,31 @@ uint64_t ShaderBuilds::Register(std::string src, const char* entry, const char* 
     uint64_t hash = Hash(src.data(), src.size(), entry_seed);
     std::lock_guard lock(lock_);
     auto [it, fresh] = shaders_.try_emplace(hash);
-    if (fresh) {
+    if (fresh && !FromStore(hash, it->second)) {
         it->second.text = std::move(src);
         it->second.entry = entry;
         it->second.profile = profile;
     }
     return hash;
+}
+
+// the code an earlier run compiled from the same source
+bool ShaderBuilds::FromStore(uint64_t hash, Shader& s) {
+    std::vector<uint8_t> data;
+    if (!CompiledShaders().Find(hash, data) || FAILED(D3DCreateBlob(data.size(), &s.code))) return false;
+    std::memcpy(s.code->GetBufferPointer(), data.data(), data.size());
+    s.state = State::Done;
+    return true;
+}
+
+bool ShaderBuilds::Stored(uint64_t hash) {
+    std::lock_guard lock(lock_);
+    auto it = shaders_.find(hash);
+    if (it != shaders_.end()) return it->second.state == State::Done;
+    Shader s;
+    if (!FromStore(hash, s)) return false;
+    shaders_.emplace(hash, std::move(s));
+    return true;
 }
 
 bool ShaderBuilds::Ready(uint64_t hash) {
@@ -119,6 +147,8 @@ ID3DBlob* ShaderBuilds::Code(uint64_t hash) {
     if (!code) {
         LOGE("%s compile failed: %s", s.profile.c_str(), errors.c_str());
         LOGE("%s", s.text.c_str());
+    } else {
+        CompiledShaders().Add(hash, code->GetBufferPointer(), code->GetBufferSize());
     }
     lock.lock();
     s.code = std::move(code);

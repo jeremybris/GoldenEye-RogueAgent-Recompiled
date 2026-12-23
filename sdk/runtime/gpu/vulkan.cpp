@@ -2652,8 +2652,8 @@ void VulkanBackend::TakeBuiltPipelines() {
 
 // any thread
 VkPipeline VulkanBackend::CreatePipeline(const PsoKey& k) {
-    ID3DBlob* vs = shaders_.Code(k.vs);
-    ID3DBlob* ps = shaders_.Code(k.ps);
+    ID3DBlob *vs, *ps;
+    shaders_.Both(k.vs, k.ps, vs, ps);
     if (!vs || !ps) return VK_NULL_HANDLE;
     bool points = k.topo == uint32_t(Topology::Points);
     VkShaderModule vm = EnsureModule(k.vs, vs);
@@ -3611,6 +3611,7 @@ void VulkanBackend::Present(const Surface& front) {
     auto now = std::chrono::steady_clock::now();
     bool hold = unfinished_ && now - shown_t_ < kHoldMax;
     unfinished_ = false;
+    g_perf.held += hold;
     auto perf_swap = PerfClock::now();
     bool show = !hold && !minimized_ && swapchain_ && Acquire(f.acquired, index);
     g_perf.swap += PerfMs(perf_swap);

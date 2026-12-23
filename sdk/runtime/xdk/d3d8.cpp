@@ -921,6 +921,40 @@ namespace {
 std::atomic<uint32_t> g_presents{0};
 }  // namespace
 
+// perf diagnostic: a late frame's time on the title's thread, in the title's own code, in the present and in the cap
+struct PerfFrame {
+    using Clock = std::chrono::steady_clock;
+    static double Ms(Clock::time_point from, Clock::time_point to) {
+        return std::chrono::duration<double, std::milli>(to - from).count();
+    }
+    static ULONG64 Cycles() {
+        ULONG64 n = 0;
+        QueryThreadCycleTime(GetCurrentThread(), &n);
+        return n;
+    }
+    static inline Clock::time_point last;  // the end of the frame before
+    static inline ULONG64 last_cycles = 0, last_tsc = 0;
+    Clock::time_point start = Clock::now(), presented = start;
+    ULONG64 cycles = 0, tsc = 0;
+    PerfFrame() {
+        if (!diag::Perf()) return;
+        cycles = Cycles() - last_cycles;
+        tsc = __rdtsc() - last_tsc;
+    }
+    void Presented() { presented = Clock::now(); }
+    ~PerfFrame() {
+        if (!diag::Perf()) return;
+        auto end = Clock::now();
+        if (Ms(last, end) > 20) {
+            LOGR("late title frame: %.1f ms | title %.1f (%.0f%% on a processor) present %.1f cap %.1f", Ms(last, end),
+                 Ms(last, start), 100.0 * double(cycles) / double(tsc), Ms(start, presented), Ms(presented, end));
+        }
+        last = Clock::now();
+        last_cycles = Cycles();
+        last_tsc = __rdtsc();
+    }
+};
+
 static uint32_t SwapFrame() {
     app::SplashFirstFrame();
     // handed over from the previous instance: the window opens on the second frame, the first picture with
@@ -947,7 +981,9 @@ static uint32_t SwapFrame() {
     }
     Walk(Dev(kDevPush));  // reports asked for at the end of the frame
     // the overlay covers the frame buffer while it is on
+    PerfFrame frame;
     if (g_backend) g_backend->Present(SurfaceOf(g_overlay_on ? g_overlay : g_buffers[1]));
+    frame.Presented();
     app::Pace();
     // like the XDK, the surfaces stay put and their memory rotates: titles keep back buffer pointers and copy its data
     uint32_t last = g_buffers[g_buffer_count - 1], data = R32(last + 4), lk = R32(last + 8);

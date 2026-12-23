@@ -37,11 +37,15 @@ public:
     explicit ShaderBuilds(Compiler compiler = CompileDxbc) : compiler_(compiler) {}
     uint64_t Register(std::string src, const char* entry, const char* profile);
     ID3DBlob* Code(uint64_t hash);  // null when it does not compile, the errors logged once
+    void Both(uint64_t first, uint64_t second, ID3DBlob*& a, ID3DBlob*& b);  // Code of two, side by side
     bool Ready(uint64_t hash);      // Code returns at once
+    bool Stored(uint64_t hash);     // Ready, from an earlier run when this one has not registered it
 
 private:
     static Microsoft::WRL::ComPtr<ID3DBlob> CompileDxbc(const std::string& src, const std::string& entry,
                                                         const std::string& profile, std::string& errors);
+    struct Shader;
+    static bool FromStore(uint64_t hash, Shader& s);
     enum class State { Source, Compiling, Done };
     struct Shader {
         std::string text;

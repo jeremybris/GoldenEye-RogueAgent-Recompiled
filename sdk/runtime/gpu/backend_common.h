@@ -68,6 +68,7 @@ struct Perf {
     uint64_t shaders = 0;
     uint64_t raw = 0;
     uint64_t lates = 0;
+    uint64_t held = 0;  // frames not shown, a new shader's draws were missing
 };
 
 extern Perf g_perf;
@@ -238,6 +239,8 @@ constexpr int kRampBlue = 512;
 
 // diagnostics
 bool CaptureOn();  // F3 captures only with diag::CaptureDir set
+// shows the back buffer
+void PresentFrame(IDXGISwapChain* swap, bool tearing);
 void LogPerf();    // once a second with diag::Perf
 
 // guest values
