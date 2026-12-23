@@ -1,5 +1,7 @@
 # GoldenEye: Rogue Agent - XBE Recomp
 
+<a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
 An unofficial native PC port of the original Xbox version of GoldenEye: Rogue Agent (USA), with extended graphics options and other enhancements.
 
 This port was created using the [Xbox XBE Recomp](https://github.com/TGP482/XboxXBE-Recomp) tool.
@@ -16,6 +18,12 @@ There is no ready-made download yet: build the port first, see [Building](#build
 - Recomp settings are in the game's own menus: pause and choose **Options > Recomp Settings**, or **Profile Options > Recomp Settings** in the main menu. F10 opens them anywhere.
 - **Quit Game**, the last row of the main menu, closes the game. From a level, pause and choose **Quit** first: that goes to the main menu.
   - Controller: D-pad or left stick to move and change, B to go back. A new monitor, display mode or resolution waits for X or the Apply button. Everything else applies at once.
+
+To use a disc image or a folder of extracted files where it is, instead of the `assets` folder, start the game with `--game`: `GoldenEyeRA.exe --game "D:\Games\GoldenEye.iso"`.
+
+### With RecompLauncher
+
+The release zip carries a `recomplauncher.json`, so [RecompLauncher](https://recomplauncher.com) can ask for your disc image, compile the game's code without a window, show the settings on the game's page and back up your saves. The game then keeps everything it writes (settings, saves, logs, caches, texture packs and the compiled code) in `recompdata` inside its folder instead of beside the exe. To carry on with files from a copy you ran without the launcher, copy its `hdd` folder and `settings.toml` into `recompdata`.
 
 ## Features
 
@@ -98,11 +106,14 @@ Install Visual Studio 2022 with **Desktop development with C++**, **C++ Clang to
 ### 4. Build the Project
 Run `build.bat`. The first build recompiles the game and takes a while. The exe is written to `out\build\release`.
 
+### 5. Pack a Release
+Run `release.bat v0.1.0` with the release's version (needs [7-Zip](https://www.7-zip.org)). It writes `GoldenEyeRA-v0.1.0-Windows-x64.zip`, with `recomplauncher.json` beside the exe and no game code.
+
 ## Status
 
-Checked with scripted input on Direct3D 12: all 19 campaign levels and 32 multiplayer maps start and draw, new profile to first mission, saving and loading a profile, pausing, one-minute fights at 60 fps. Direct3D 11 and Vulkan: one level each. Quit Game from the main menu, with and without a level played first. Recomp Settings from both menus, with resolution and widescreen changed in a level. Cheats: hits, own grenades, a shotgun and grenades in two levels, switched on in the menu during a level, and no effect in a multiplayer map. Falls and pits with Invincibility are not checked yet.
+Checked with scripted input on Direct3D 12: all 19 campaign levels and 32 multiplayer maps start and draw, new profile to first mission, saving and loading a profile, pausing, one-minute fights at 60 fps. Direct3D 11 and Vulkan: one level each. Quit Game from the main menu, with and without a level played first. Recomp Settings from both menus, with resolution and widescreen changed in a level. Cheats: hits, own grenades, a shotgun and grenades in two levels, switched on in the menu during a level, and no effect in a multiplayer map. Falls and pits with Invincibility are not checked yet. With the arguments and folder RecompLauncher gives it: compiling, cut short and carried on, an update in place, a new profile saved and loaded, Quit Game, and the main menu from extracted files.
 
-Not checked yet: a full playthrough, moving from one mission to the next, split screen, system link, a real controller, Recomp Settings with the game as extracted files instead of a disc image. Xbox Live does not work.
+Not checked yet: a full playthrough, moving from one mission to the next, split screen, system link, a real controller, Recomp Settings with the game as extracted files instead of a disc image, a full 7.3 GB disc dump, RecompLauncher itself and Linux through Proton. Xbox Live does not work.
 
 ## Testing tools
 
