@@ -40,6 +40,7 @@ if ($Slot -ge 0) {   # a copy of its own (hard links to the build), so captures 
     }
     $s = "display_mode = 'windowed'`nwidth = 1280`nheight = 720`nrenderer = 'd3d12'`n"   # the tests' own, whatever the player has set
     $s = ($s -replace '(?m)^pause_on_focus_loss.*\r?\n', '') + "`npause_on_focus_loss = false`n" + ($Set -replace ',', "`n") + "`n"   # captures run in the background
+    if ($env:DISPLAY_MODE) { $s = $s -replace "display_mode = '\w+'", "display_mode = '$env:DISPLAY_MODE'" }   # borderless: frame times as the player has them
     if ($Renderer) { $s = $s -replace "renderer = '\w+'", "renderer = '$Renderer'" }
     if ($Size) { $w, $h = $Size -split 'x'; $s = $s -replace 'width = \d+', "width = $w" -replace 'height = \d+', "height = $h" }
     [IO.File]::WriteAllText((Join-Path $out 'settings.toml'), $s)
