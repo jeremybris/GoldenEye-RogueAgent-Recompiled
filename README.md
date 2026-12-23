@@ -1,0 +1,120 @@
+# GoldenEye: Rogue Agent - XBE Recomp
+
+An unofficial native PC port of the original Xbox version of GoldenEye: Rogue Agent (USA), with extended graphics options and other enhancements.
+
+This port was created using the [Xbox XBE Recomp](https://github.com/TGP482/XboxXBE-Recomp) tool.
+
+> [!NOTE]
+> This project does not include any game assets. You must provide the files from your own legally acquired copy of the game to install or build.
+
+## Installation
+
+There is no ready-made download yet: build the port first, see [Building](#building).
+
+- Put your game files in the `assets` folder. This can be an ISO, or the extracted data files.
+- Run `GoldenEyeRA.exe`. The first start compiles the game's code for your PC, this only happens once.
+- Recomp settings are in the game's own menus: pause and choose **Options > Recomp Settings**, or **Profile Options > Recomp Settings** in the main menu. F10 opens them anywhere.
+- **Quit Game**, the last row of the main menu, closes the game. From a level, pause and choose **Quit** first: that goes to the main menu.
+  - Controller: D-pad or left stick to move and change, B to go back. A new monitor, display mode or resolution waits for X or the Apply button. Everything else applies at once.
+
+## Features
+
+### Display
+- **Monitor** - Picks the monitor the game shows on, for Fullscreen and Borderless (and where Windowed opens). Lists every connected monitor by its Windows number and desktop resolution.
+- **Display Mode** - Switch between Fullscreen, Borderless (the default, at the desktop's resolution) and Windowed. Fullscreen and Borderless hide the mouse cursor. In Recomp Settings it shows while you move the mouse.
+- **Resolution** - Defaults to your desktop resolution, replacing the original 640x480 resolution.
+- **Render Resolution** - Renders the game at 20% to 200% of the output resolution, allowing supersampling or downscaling independent of the window size.
+- **V-Sync** - Reduces screen tearing.
+- **HDR Output** - Enables HDR10 output on displays with Windows HDR turned on, detected automatically. Highlights extend up to the display's peak brightness.
+- **Max Frame Rate** - Caps the frame rate to your monitor's refresh rate or a custom value, or removes the cap entirely.
+- **Colour Blind Mode** - Adjusts the colours for Protanopia, Deuteranopia or Tritanopia.
+
+### Graphics
+- **Renderer** - Choose between DirectX 12, DirectX 11 and Vulkan.
+- **Multisample Antialiasing (MSAA)** - Enables 2x, 4x or 8x MSAA to smooth jagged edges while preserving a sharp image.
+- **Anisotropic Filtering** - Forces the selected anisotropic filtering level on all textures.
+
+### Textures
+- **Texture Replacement** - Replaces the game's textures with the .dds or .png images in the textures\replacement folder beside the exe.
+- **Texture Dumping** - Saves every texture the game uses into the textures\dumps folder beside the exe.
+- **Dump Format** - Choose between PNG or DDS, which keeps the original compression and mipmaps.
+
+### Keyboard and Mouse
+The mouse turns the view directly, without the stick's ramp or dead zone. The keys are for the game's default button layout, *Precision*.
+
+| In play | | In menus | |
+|---|---|---|---|
+| W A S D | Move | Arrows, W A S D | Move |
+| Mouse | Look | Enter, Space | Select (A) |
+| Left button | Fire right | Esc, Backspace | Back (B) |
+| Right button | Scope, grenade, fire left | Q / R | X / Y |
+| R | Reload | P | START |
+| C, left Ctrl | Crouch | | |
+| E / Q | Right / left action | | |
+| F, middle button | Melee | | |
+| Left Shift, Space | Activate the eye | | |
+| 1 2 3 4 | Hack, MRI, shield, throw | | |
+| Esc / Tab | Pause / BACK | | |
+
+Mouse sensitivity and Invert Mouse are in Recomp Settings.
+
+### Game
+- **Widescreen** - Automatic, On or Off, changed while you play. It is the game's own 16:9 mode: a wider view, with the HUD in proportion. Automatic turns it on when the resolution is wide. On in a 4:3 resolution, or Off in a wide one, adds black bars.
+- **Skip Intro Videos** - Leaves out the logo movies and the opening story movie (on by default). **Skip Mission Intros** leaves out the story movie before every later mission too.
+
+### Cheats
+Campaign only: they do nothing in multiplayer. Both are off by default and can be switched while you play.
+- **Invincibility** - Hits, explosions and falls take no health or armour. Deaths the game stages itself, such as a drop into a pit, still count, so a level cannot get stuck.
+- **Unlimited Ammo** - Reloads and grenades take nothing from what you carry, and you get a grenade if you had none left. You still reload. A gun that ran dry before you turned this on is gone: the game throws it away.
+
+### Controller
+Supports Xbox, PlayStation and Switch controllers, with hot plugging and rumble.
+
+### General
+- **Pause On Focus Loss** - Pauses the game and its sound while the window is in the background or minimized.
+- **Audio Mode** - Plays in 5.1 surround, stereo or mono, picked automatically by default.
+
+### Miscellaneous
+- **Boot Splash** - Place a `splash.png` (or `.bmp`) beside the exe to display a splash screen at launch.
+
+## System Requirements
+
+### Minimum
+- **OS**
+  - Windows 10 64-bit
+- **GPU** with support for Direct3D 12, Direct3D 11 or Vulkan 1.3
+
+## Building
+
+### 1. Clone the Repository
+Clone this repository using [Git](https://git-scm.com/).
+
+### 2. Add the Required Game Files
+Place your extracted game data files in the `assets` folder. `default.xbe` must be there, with the game's folders beside it.
+
+### 3. Install Dependencies
+Install Visual Studio 2022 with **Desktop development with C++**, **C++ Clang tools for Windows** and **C++ CMake tools for Windows** (`build.bat` offers to add the last two).
+
+### 4. Build the Project
+Run `build.bat`. The first build recompiles the game and takes a while. The exe is written to `out\build\release`.
+
+## Status
+
+Checked with scripted input on Direct3D 12: all 19 campaign levels and 32 multiplayer maps start and draw, new profile to first mission, saving and loading a profile, pausing, one-minute fights at 60 fps. Direct3D 11 and Vulkan: one level each. Quit Game from the main menu, with and without a level played first. Recomp Settings from both menus, with resolution and widescreen changed in a level. Cheats: hits, own grenades, a shotgun and grenades in two levels, switched on in the menu during a level, and no effect in a multiplayer map. Falls and pits with Invincibility are not checked yet.
+
+Not checked yet: a full playthrough, moving from one mission to the next, split screen, system link, a real controller, Recomp Settings with the game as extracted files instead of a disc image. Xbox Live does not work.
+
+## Testing tools
+
+- `tools\test.sh <name> <seconds,...> [level] [input script]` builds, runs a separate copy, and saves frames to `analysis\`. See the notes at its top.
+- `WINDOW=1` with `test.sh` pictures the window itself, with the Recomp Settings panel. `tools\bigf.py` unpacks a menu page's `.big`, `tools\aptdis.py` lists its scripts.
+- `tools\sweep.ps1 -Levels 1_3,1_10` starts several levels side by side.
+- `tools\live.py` finds which recompiled functions write an address, `tools\calls.sh` which ones call a function.
+- `tools\cursor.ps1 -Mode borderless -At 5,8` reports the window's place and whether the mouse cursor shows. It covers the screen while it runs.
+- `GE_LEVEL=1_50` in the environment starts in that level.
+
+## Credits
+
+- [Xbox XBE Recomp](https://github.com/TGP482/XboxXBE-Recomp), the recompiler and runtime this is built on.
+- [XenonRecomp](https://github.com/hedge-dev/XenonRecomp) for the overridable function layout and instruction hooks.
+- [Zydis](https://github.com/zyantific/zydis) for decoding x86 instructions, [toml++](https://github.com/marzer/tomlplusplus) for the configs, [Dear ImGui](https://github.com/ocornut/imgui) for the settings overlay and [SDL](https://github.com/libsdl-org/SDL) for the window, input and controllers.
