@@ -54,7 +54,7 @@ LONG WINAPI WriteCrashDump(EXCEPTION_POINTERS* e) {
         }
         kernel::LogGuestStack(*t->ctx, 256);
     }
-    auto dir = ExeDir() / "CrashDumps";
+    auto dir = DataDir() / "CrashDumps";
     CreateDirectoryW(dir.c_str(), nullptr);
     SYSTEMTIME t;
     GetLocalTime(&t);
@@ -249,6 +249,64 @@ std::filesystem::path ExeDir() {
     return std::filesystem::path(p).parent_path();
 }
 
+std::filesystem::path DataDir() {
+    static const std::filesystem::path dir = [] {
+        wchar_t p[2048];
+        DWORD n = GetEnvironmentVariableW(L"RECOMPLAUNCHER_DATA", p, DWORD(std::size(p)));
+        if (!n || n >= std::size(p)) return ExeDir();
+        std::error_code ec;
+        std::filesystem::create_directories(p, ec);
+        return std::filesystem::path(p);
+    }();
+    return dir;
+}
+
+bool Launched() { return DataDir() != ExeDir(); }
+
+std::filesystem::path BuildDir() {
+    if (!Launched()) return ExeDir();
+    std::error_code ec;
+    std::filesystem::create_directories(DataDir() / "build", ec);
+    return DataDir() / "build";
+}
+
+std::filesystem::path ShaderCacheDir() { return Launched() ? DataDir() / "cache" / "shaders" : ExeDir() / "shadercache"; }
+
+namespace {
+
+// --name on the command line: its place and what follows a "=", null without
+const wchar_t* FindArgument(const wchar_t* name, int& at) {
+    size_t length = std::wcslen(name);
+    for (at = 1; at < __argc; at++) {
+        const wchar_t* arg = __wargv[at];
+        if (!std::wcsncmp(arg, name, length) && (!arg[length] || arg[length] == L'=')) return arg + length;
+    }
+    return nullptr;
+}
+
+}  // namespace
+
+std::wstring Argument(const wchar_t* name) {
+    int at;
+    const wchar_t* rest = FindArgument(name, at);
+    if (!rest) return {};
+    if (*rest) return rest + 1;
+    return at + 1 < __argc ? __wargv[at + 1] : L"";
+}
+
+bool HasArgument(const wchar_t* name) {
+    int at;
+    return FindArgument(name, at) != nullptr;
+}
+
+void Say(const std::string& line) {
+    HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
+    if (!out || out == INVALID_HANDLE_VALUE) return;
+    std::string text = line + "\n";
+    DWORD written;
+    WriteFile(out, text.data(), DWORD(text.size()), &written, nullptr);
+}
+
 int Instance() {
     static const int n = [] {
         const wchar_t* p = std::wcsstr(GetCommandLineW(), L"--instance");
@@ -347,17 +405,20 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     // one log a session: a relaunch into another image carries on its predecessor's
     bool relaunched = std::wcsstr(GetCommandLineW(), L"--relaunched") != nullptr;
-    std::string log = app::kGame.log;
+    // a launcher's setup step keeps its own log, so the last run's stays
+    bool prepare = app::HasArgument(L"--prepare");
+    std::string log = prepare ? "prepare" : app::kGame.log;
     if (app::Instance() > 1) log += "-" + std::to_string(app::Instance());
     std::filesystem::path capture = DroppedCapture();
-    logx::Init((app::ExeDir() / "logs").string(), log, relaunched || !capture.empty());
+    logx::Init((app::DataDir() / "logs").string(), log, relaunched || !capture.empty());
     app::Load();
     if (app::kGame.init) app::kGame.init();
     if (relaunched && !logx::kVerbose) LOGR("Relaunched: %s", IMAGE_XBE);
     else if (capture.empty()) app::LogSystem();
 
     app::GameFiles game;
-    if (!app::FindGame(game)) return 1;
+    if (!app::FindGame(game)) return 2;  // told apart from the other failures, for a launcher
+    if (prepare) return app::PrepareOnly(game);
     if (!capture.empty()) return MixDropped(capture, game);
     if (!app::PrepareGameCode(game)) return 1;
 
@@ -396,7 +457,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     std::wstring hdd = app::Instance() > 1 ? L"hdd" + std::to_wstring(app::Instance()) : L"hdd";
     if (app::Instance())
         SetWindowTextW(app::g_hwnd, (std::wstring(app::kGame.title) + L" [" + std::to_wstring(app::Instance()) + L"]").c_str());
-    if (!kernel::Boot(std::move(game.xbe), IMAGE_XBE, game.dir.string(), (app::ExeDir() / hdd).string())) {
+    if (!kernel::Boot(std::move(game.xbe), IMAGE_XBE, game.dir.string(), (app::DataDir() / hdd).string())) {
         MessageBoxW(app::g_hwnd, L"The game failed to start, see the log in the logs folder.", app::kGame.short_title,
                     MB_ICONERROR);
         return 1;

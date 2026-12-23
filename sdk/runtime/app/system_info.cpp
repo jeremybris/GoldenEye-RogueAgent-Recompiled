@@ -75,7 +75,8 @@ void LogSystem() {
     char date[32] = {};
     std::strftime(date, sizeof(date), "%Y-%m-%d %H:%M:%S", std::localtime(&now));
     LOGR("%ls (%s), %s", kGame.title, IMAGE_XBE, date);
-    LOGR("Path: %ls", ExeDir().c_str());
+    LOGR("Path: %s", ExeDir().string().c_str());
+    if (Launched()) LOGR("Data: %s", DataDir().string().c_str());
     LOGR("OS: %s", OsVersion().c_str());
     SYSTEM_INFO si{};
     GetNativeSystemInfo(&si);

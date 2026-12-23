@@ -149,12 +149,15 @@ std::vector<Image> Images() {
     return images;
 }
 
-fs::path WorkDir(const Image& image) { return CompilerDir() / "work" / image.exe; }
-fs::path CodeDll(const Image& image) { return ExeDir() / (image.exe + L".dll"); }
+// under a launcher what the build makes goes into its data folder (app.h)
+fs::path WorkDir(const Image& image) {
+    return Launched() ? DataDir() / "cache" / "build" / image.exe : CompilerDir() / "work" / image.exe;
+}
+fs::path CodeDll(const Image& image) { return BuildDir() / (image.exe + L".dll"); }
 // beside the DLL, so deleting the compiler folder keeps it
-fs::path StampFile(const Image& image) { return ExeDir() / (image.exe + L"_built.txt"); }
+fs::path StampFile(const Image& image) { return BuildDir() / (image.exe + L"_built.txt"); }
 std::wstring Quote(const fs::path& path) { return L"\"" + path.wstring() + L"\""; }
-fs::path CompileLog() { return ExeDir() / "logs" / "compile.log"; }
+fs::path CompileLog() { return DataDir() / "logs" / "compile.log"; }
 
 // keeps the failed step for the message the player sees; false, to return
 bool RecordFailure(const std::wstring& what) {
@@ -189,6 +192,7 @@ bool Current(const Target& target) {
     if (ec) return false;
     std::ifstream f(StampFile(*target.image));
     bool built_release = target.image->xbe != IMAGE_XBE || Sha1(target.xbe) == kImageSha1;
+    if (!f && Launched()) return false;  // no stamp there is a build that was cut short
     if (!f) return built_release && built > fs::last_write_time(ExeDir() / (target.image->exe + L".exe"), ec);
     std::string line;
     return std::getline(f, line) && line == target.stamp;
@@ -443,7 +447,24 @@ bool Link(const Target& target, Processes& run) {
     return true;
 }
 
+// A launcher updates the release in place, and its new files may be dated before the last build's objects: those go when
+// the release or the game changed. The last build's stamp goes too, so one cut short never passes for finished.
+void StartOver(const Target& target) {
+    std::error_code ec;
+    fs::remove(StampFile(*target.image), ec);
+    fs::path objects_of = WorkDir(*target.image) / "objects_of.txt";
+    std::string line;
+    if (std::ifstream f(objects_of); f && std::getline(f, line) && line == target.stamp) return;
+    std::vector<fs::path> old;
+    for (auto& e : fs::directory_iterator(WorkDir(*target.image), ec))
+        if (e.path().extension() == ".obj") old.push_back(e.path());
+    for (const fs::path& object : old) fs::remove(object, ec);
+    std::ofstream(objects_of) << target.stamp << "\n";
+}
+
 bool Build(std::vector<Target>& targets) {
+    if (Launched())
+        for (const Target& target : targets) StartOver(target);
     Processes run;
     if (!Translate(targets, run)) return false;
     std::vector<Job> jobs;
@@ -471,7 +492,7 @@ std::wstring Blocker(const std::vector<Target>& targets) {
             return L"The game's folder cannot be written to. Move it somewhere you can write to, such as Documents.";
     }
     ULARGE_INTEGER free{};
-    if (GetDiskFreeSpaceExW(CompilerDir().c_str(), &free, nullptr, nullptr) && free.QuadPart < kDiskNeeded)
+    if (GetDiskFreeSpaceExW(DataDir().c_str(), &free, nullptr, nullptr) && free.QuadPart < kDiskNeeded)
         return L"Preparing the game needs 1 GB of free space on the drive it is on.";
     return {};
 }
@@ -816,7 +837,71 @@ bool BuildWithWindow(std::vector<Target>& targets) {
     return ok && g_start;
 }
 
+std::string Utf8(const std::wstring& text) {
+    int length = WideCharToMultiByte(CP_UTF8, 0, text.data(), int(text.size()), nullptr, 0, nullptr, nullptr);
+    std::string out(size_t(length), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, text.data(), int(text.size()), out.data(), length, nullptr, nullptr);
+    return out;
+}
+
+// the build for a launcher's setup step, with lines on standard output for a window
+bool BuildSilently(std::vector<Target>& targets) {
+    if (std::wstring blocker = Blocker(targets); !blocker.empty()) {
+        Say(Utf8(blocker));
+        return false;
+    }
+    SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED);
+    std::atomic<bool> finished{false};
+    bool ok = false;
+    std::thread worker([&] {
+        ok = Build(targets);
+        finished = true;
+    });
+    std::string last;
+    int64_t said = 0;
+    while (!finished) {
+        // translating is short and linking shorter: the bar is the compiling, as in the window
+        Stage stage = g_progress.stage;
+        float fraction = stage == Stage::Translating ? 0.01f : stage == Stage::Compiling ? 0.03f + 0.94f * Fraction() : 0.98f;
+        char number[16];
+        std::snprintf(number, sizeof(number), "%.2f", fraction);
+        std::string line = std::string("progress ") + number + " " + Utf8(StageText());
+        if (line != last || NowMs() - said > 30000) {  // a line now and then even when nothing moved
+            Say(line);
+            last = line;
+            said = NowMs();
+        }
+        Sleep(250);
+    }
+    worker.join();
+    SetThreadExecutionState(ES_CONTINUOUS);
+    if (ok) {
+        Say("progress 1 The game is ready");
+        return true;
+    }
+    // the reason last: a launcher shows the last lines
+    if (std::wstring tail = CompileLogTail(); !tail.empty()) Say(Utf8(tail));
+    Say("Preparing the game failed. " + Utf8(g_failure) + " The full details are in logs\\compile.log.");
+    return false;
+}
+
 }  // namespace
+
+int PrepareOnly(const GameFiles& game) {
+    std::wstring mutex_name = std::wstring(kGame.name) + L"-GameCode";
+    HANDLE lock = CreateMutexW(nullptr, FALSE, mutex_name.c_str());
+    WaitForSingleObject(lock, INFINITE);
+    std::vector<Image> images = Images();
+    std::vector<Target> stale = StaleTargets(game, images);
+    for (const Target& target : stale) LOGR("Game code: building %ls.dll", target.image->exe.c_str());
+    bool built = true;
+    if (stale.empty()) Say("progress 1 Already built");
+    else built = BuildSilently(stale);
+    ReleaseMutex(lock);
+    CloseHandle(lock);
+    logx::Flush();
+    return built ? 0 : 1;
+}
 
 bool PrepareGameCode(const GameFiles& game) {
     // one build at a time: a second copy of the game started meanwhile waits for it, then finds the DLL current

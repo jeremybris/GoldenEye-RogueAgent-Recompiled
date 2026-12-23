@@ -494,8 +494,12 @@ bool LatchSettings() {
     Latched now{s.custom_textures, s.dump_textures, s.texture_dump_format};
     if (now == g.set) return false;
     g.set = now;
-    fs::path root = app::ExeDir() / "textures";
+    fs::path root = app::DataDir() / "textures";
     g.pack_dir = root / "replacement";
+    if (app::Launched()) {  // a launcher has a button that opens it
+        std::error_code ec;
+        fs::create_directories(g.pack_dir, ec);
+    }
     if (now.dumping) {
         g.dump_dir = root / "dumps";
         std::error_code ec;
