@@ -11,7 +11,7 @@ This port was created using the [Xbox XBE Recomp](https://github.com/TGP482/Xbox
 
 ## Installation
 
-There is no ready-made download yet: build the port first, see [Building](#building).
+Download `GoldenEyeRA-<version>-Windows-x64.zip` from [Releases](https://github.com/jeremybris/GoldenEye-RogueAgent-Recompiled/releases) and extract all of it into a folder you can write to. To build it yourself instead, see [Building](#building).
 
 - Put your game files in the `assets` folder. This can be an ISO, or the extracted data files.
 - Run `GoldenEyeRA.exe`. The first start compiles the game's code for your PC, this only happens once.
