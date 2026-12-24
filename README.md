@@ -17,7 +17,7 @@ Download `GoldenEyeRA-<version>-Windows-x64.zip` from [Releases](https://github.
 - Run `GoldenEyeRA.exe`. The first start compiles the game's code for your PC, this only happens once.
 - Recomp settings are in the game's own menus: pause and choose **Options > Recomp Settings**, or **Profile Options > Recomp Settings** in the main menu. F10 opens them anywhere.
 - **Quit Game**, the last row of the main menu, closes the game. From a level, pause and choose **Quit** first: that goes to the main menu.
-  - Controller: D-pad or left stick to move and change, B to go back. A new monitor, display mode or resolution waits for X or the Apply button. Everything else applies at once.
+  - Controller: D-pad or left stick to move and change, A for the next value, B to go back. A new monitor, display mode or resolution waits for X or the Apply button. Everything else applies at once.
 
 To use a disc image or a folder of extracted files where it is, instead of the `assets` folder, start the game with `--game`: `GoldenEyeRA.exe --game "D:\Games\GoldenEye.iso"`.
 
@@ -112,7 +112,7 @@ Run `release.bat v0.1.0` with the release's version (needs [7-Zip](https://www.7
 
 ## Status
 
-Checked with scripted input on Direct3D 12: all 19 campaign levels and 32 multiplayer maps start and draw, new profile to first mission, saving and loading a profile, pausing, one-minute fights at 60 fps. Direct3D 11 and Vulkan: one level each. Quit Game from the main menu, with and without a level played first. Recomp Settings from both menus, with resolution and widescreen changed in a level. Cheats: hits, own grenades, a shotgun and grenades in two levels, switched on in the menu during a level, and no effect in a multiplayer map. Falls and pits with Invincibility are not checked yet. Frame times in borderless: no late frame during play in a level whose shaders are in the cache, short stalls the first time an effect is drawn. With the arguments and folder RecompLauncher gives it: compiling, cut short and carried on, an update in place, a new profile saved and loaded, Quit Game, and the main menu from extracted files.
+Checked with scripted input on Direct3D 12: all 19 campaign levels and 32 multiplayer maps start and draw, new profile to first mission, saving and loading a profile, pausing, one-minute fights at 60 fps. Direct3D 11 and Vulkan: one level each. Quit Game from the main menu, with and without a level played first. Recomp Settings from both menus, with resolution and widescreen changed in a level. Cheats: hits, own grenades, a shotgun and grenades in two levels, switched on in the menu during a level, and no effect in a multiplayer map. Falls and pits with Invincibility are not checked yet. Every row of Recomp Settings, Apply and Defaults with a stand-in Xbox controller, D-pad and stick. Frame times in borderless: no late frame during play in a level whose shaders are in the cache, short stalls the first time an effect is drawn. With the arguments and folder RecompLauncher gives it: compiling, cut short and carried on, an update in place, a new profile saved and loaded, Quit Game, and the main menu from extracted files.
 
 Not checked yet: a full playthrough, moving from one mission to the next, split screen, system link, a real controller, Recomp Settings with the game as extracted files instead of a disc image, a full 7.3 GB disc dump, RecompLauncher itself and Linux through Proton. Xbox Live does not work.
 

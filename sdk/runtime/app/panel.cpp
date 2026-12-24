@@ -374,8 +374,8 @@ bool Greyed(RowId id) {
     return id == RowId::DumpFormat && !Get().dump_textures;
 }
 
-// Controllers. The game thread hands over what is held, the frame turns it into the panel's keys. A controller that
-// ImGui reads by itself (XInput's first) is left to it
+// Controllers. The game thread hands over what is held, the frame turns it into the panel's keys. ImGui reads none by
+// itself
 
 enum : uint32_t { kPadUp = 1, kPadDown = 2, kPadLeft = 4, kPadRight = 8, kPadA = 16, kPadL = 32, kPadR = 64 };
 constexpr std::pair<uint32_t, ImGuiKey> kPadKeys[] = {
@@ -390,8 +390,7 @@ std::atomic<bool> g_opened{false};  // opened since the last frame drawn
 void FeedPad() {
     static uint32_t sent = 0;
     ImGuiIO& io = ImGui::GetIO();
-    bool own = io.BackendFlags & ImGuiBackendFlags_HasGamepad;
-    uint32_t held = IsOpen() && !own ? g_pad_held.load(std::memory_order_relaxed) : 0;
+    uint32_t held = IsOpen() ? g_pad_held.load(std::memory_order_relaxed) : 0;
     for (const auto& [bit, key] : kPadKeys) {
         if ((held ^ sent) & bit) io.AddKeyEvent(key, held & bit);
     }
@@ -410,10 +409,10 @@ bool FillFocused() {
     return true;
 }
 
-// the focused row's arrow keys and dpad, as a step
+// the focused row's arrow keys, as a step
 int FocusedStep() {
-    bool left = ImGui::IsKeyPressed(ImGuiKey_LeftArrow) || ImGui::IsKeyPressed(ImGuiKey_GamepadDpadLeft);
-    bool right = ImGui::IsKeyPressed(ImGuiKey_RightArrow) || ImGui::IsKeyPressed(ImGuiKey_GamepadDpadRight);
+    bool left = ImGui::IsKeyPressed(ImGuiKey_LeftArrow);
+    bool right = ImGui::IsKeyPressed(ImGuiKey_RightArrow);
     return int(right) - int(left);
 }
 
@@ -580,7 +579,7 @@ void DrawPanel() {
         DrawTabs();
         float footer = ImGui::GetFrameHeightWithSpacing() + em;
         ImGui::BeginChild("##rows", ImVec2(0, -footer), ImGuiChildFlags_NavFlattened);
-        g_hint = g_display_held ? "X or Apply: use the new display" : "";
+        g_hint = g_display_held ? "X or Apply: use the new display" : "Left / Right or A: change    B: back";
         if (const Tab* tab = GameTab()) tab->draw();
         else DrawRows();
         ImGui::EndChild();
@@ -670,8 +669,10 @@ int OptionRow(const char* label, const char* value) {
     RowBox box = MeasureRow();
     ImGui::PushID(label);
     int step = 0;
-    ImGui::Selectable("##row", false, ImGuiSelectableFlags_AllowOverlap, ImVec2(box.row_w, box.row_h));
+    bool picked = ImGui::Selectable("##row", false, ImGuiSelectableFlags_AllowOverlap, ImVec2(box.row_w, box.row_h));
     if (FillFocused()) step = FocusedStep();
+    // A or Enter goes to the next value, a click on the row only selects it
+    if (picked && !step && !ImGui::IsMouseReleased(ImGuiMouseButton_Left)) step = 1;
     RowLabel(box, label);
     if (int clicked = ValueBlock(box, value)) step = clicked;
     ImGui::PopID();
