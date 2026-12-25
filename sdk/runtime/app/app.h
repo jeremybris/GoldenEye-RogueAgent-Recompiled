@@ -96,8 +96,37 @@ bool PrepareGameCode(const GameFiles& game);
 // "progress <0 to 1> <text>" lines as it goes; returns the process's exit code, 0 when built
 int PrepareOnly(const GameFiles& game);
 int Instance();  // --instance N on the command line, 0 without: a second copy on this PC for system link tests
-void* Window();  // HWND
+void* Window();  // HWND; on Linux the SDL_Window*
 void Quit();      // from any thread: ends the game as closing its window does
+#ifndef _WIN32
+// Linux: Dear ImGui's platform side over SDL3 (app/ui_sdl_linux.cpp), where Windows has imgui_impl_win32.
+// The window thread gives it each SDL_Event (true: it was its own), the renderer starts its frame with
+// UiPlatformNewFrame in place of ImGui_ImplWin32_NewFrame. All under UiLock.
+void UiPlatformInit();                     // after ImGui::CreateContext and the window
+bool UiPlatformEvent(const void* sdl_event);
+void UiPlatformNewFrame();
+// GameInfo::message on Linux gets key presses in Windows' terms, so a game's hooks read the same on both: msg
+// kMsgKeyDown or kMsgKeyUp (WM_KEYDOWN, WM_KEYUP) with wp the Windows virtual-key code (VK_F1 0x70, letters and
+// digits their upper case ASCII, VK_ESCAPE 0x1B ...) and bit 30 of lp set for a held key's repeat, and kMsgClose
+// (WM_CLOSE) when the window is asked to close.
+inline constexpr uint32_t kMsgClose = 0x0010, kMsgKeyDown = 0x0100, kMsgKeyUp = 0x0101;
+// the key, or the mouse button by its code, is down and the game window has the keyboard (GetAsyncKeyState)
+bool KeyHeld(int windows_vk);
+std::vector<Mode> MonitorModes(const std::string& device);  // any thread: the sizes to offer there, smallest first
+bool WindowInBackground();                 // any thread: the window lost the keyboard or is minimized
+// The mouse as a look control. The window thread asks wanted, several times a second: while it is true the cursor is
+// kept in the window, hidden, and motion gets the mouse's own counts, right and down positive.
+struct MouseLook {
+    bool (*wanted)();
+    void (*motion)(float dx, float dy);
+};
+void SetMouseLook(const MouseLook& look);  // GameInfo::window
+// a message box with OK (yes_no false) or Yes and No; true for OK or Yes. Any thread, with or without a window.
+bool MessageBox(const std::string& title, const std::string& text, bool error = false, bool yes_no = false);
+// GameInfo's wide texts and the command line as UTF-8 and back (main.cpp); wchar_t is UTF-32 here
+std::string Utf8(const std::wstring& text);
+std::wstring Wide(const std::string& utf8);
+#endif
 // boot splash: GameInfo::splash .bmp or .png beside the exe, up before the game window
 bool OpenSplash();        // window thread, at launch; false without one, and the game window opens at once
 void SplashFirstFrame();  // the game's first Swap: waits out the splash's minimum, then opens the game window

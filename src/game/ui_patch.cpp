@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "core/host_file.h"
 #include "core/log.h"
 #include "game/ui_patch.h"
 #include "kernel/kernel.h"

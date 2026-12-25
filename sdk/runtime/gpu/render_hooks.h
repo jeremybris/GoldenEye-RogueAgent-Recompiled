@@ -1,7 +1,7 @@
 #pragma once
 // A game's additions to the renderer: hooks at fixed points of the console path, the same on Direct3D 12, Direct3D 11
 // and Vulkan, none of which run without one
-#include <dxgiformat.h>
+#include "gpu/dxgi_format.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -17,7 +17,12 @@
 #include "gpu/target.h"
 #include "gpu/texture.h"
 
+#ifdef _WIN32
 struct tagRECT;
+#else
+#include "gpu/win_types.h"
+using tagRECT = RECT;
+#endif
 
 namespace gpu {
 

@@ -2,6 +2,8 @@
 
 #ifdef _WIN32
 #include <windows.h>
+#else
+#include "app/app.h"
 #endif
 
 #include <atomic>
@@ -91,7 +93,9 @@ bool Message(uint32_t msg, intptr_t lp, intptr_t* result) {
     return false;
 }
 #else
-void Start(void*) {}
+void Start(void*) {
+    app::SetMouseLook({.wanted = [] { return !app::panel::IsOpen() && InPlay(); }, .motion = Add});
+}
 bool Message(uint32_t, intptr_t, intptr_t*) { return false; }
 #endif
 

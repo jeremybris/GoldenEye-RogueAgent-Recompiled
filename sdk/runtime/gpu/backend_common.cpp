@@ -1,11 +1,16 @@
 #include "gpu/backend_common.h"
 
+#ifdef _WIN32
 #include <d3d12.h>
 #include <wrl/client.h>
+#else
+#include <SDL3/SDL.h>
+#endif
 
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <ctime>
 #include <cwchar>
 #include <unordered_map>
 #include <vector>
@@ -20,8 +25,10 @@ namespace gpu {
 
 namespace {
 
+#ifdef _WIN32
 constexpr float kSdrWhiteUnit = 0.08f;  // Windows' SDR white level: 1000 is 80 nits
 constexpr float kMaxPeakNits = 4000;     // brighter is a display without calibration reporting PQ's 10000
+#endif
 std::atomic<bool> g_hdr_on{false};
 
 constexpr uint32_t kFmtD16 = 0x2C;     // D3DFMT_D16
@@ -792,6 +799,7 @@ DrawnRect ReadDrawnRect(uint32_t src_rects, uint32_t dst_points, uint32_t i) {
 // a guest coordinate read as unsigned, times the host scale
 UINT ScaleUnsigned(int32_t v, float sc) { return UINT(uint32_t(v) * sc); }
 
+#ifdef _WIN32
 // perf diagnostic: how long each frame stayed on the screen, by the display's own clock, a line a second. Refreshes are
 // no measure: a variable rate screen follows the game
 static void LogShown(IDXGISwapChain* swap) {
@@ -825,6 +833,7 @@ void PresentFrame(IDXGISwapChain* swap, bool tearing) {
     g_perf.swap += PerfMs(t);
     if (diag::Perf()) LogShown(swap);
 }
+#endif
 
 // a frame that came late, with what the render thread and the title's thread did in it
 static void LogLateFrame(const Perf& was, double ms) {
@@ -990,12 +999,21 @@ void CaptureStages(CaptureLog& cap, const State& s, const DrawConstants& c) {
     }
 }
 
+// a capture's file: the path is wide on Windows, UTF-8 on Linux
+FILE* OpenCaptureFile(const std::filesystem::path& path, bool binary) {
+#ifdef _WIN32
+    return _wfopen(path.c_str(), binary ? L"wb" : L"w");
+#else
+    return fopen(path.c_str(), binary ? "wb" : "w");
+#endif
+}
+
 // each shader once, as translated
 void CaptureShader(CaptureLog& cap, const char* kind, uint64_t key, const std::string& src) {
     if (!cap.shaders.insert(key).second) return;
     char name[48];
     snprintf(name, sizeof(name), "%s_%016llX.hlsl", kind, (unsigned long long)key);
-    if (FILE* f = _wfopen((cap.dir / name).c_str(), L"w")) {
+    if (FILE* f = OpenCaptureFile(cap.dir / name, false)) {
         fwrite(src.data(), 1, src.size(), f);
         fclose(f);
     }
@@ -1008,7 +1026,7 @@ void StartCapture(CaptureLog& cap) {
     std::error_code ec;
     cap.dir = g_capture_dir.empty() ? CaptureFolder() : g_capture_dir;
     std::filesystem::create_directories(cap.dir, ec);
-    cap.file = _wfopen((cap.dir / "frame.txt").c_str(), L"w");
+    cap.file = OpenCaptureFile(cap.dir / "frame.txt", false);
     cap.i = cap.rt = 0;
     cap.seen.clear();
     cap.levels.clear();
@@ -1039,7 +1057,7 @@ void CaptureShaders(CaptureLog& cap, const State& s, const Assembled& a, const D
 
 // BITMAPFILEHEADER and BITMAPINFOHEADER, top down 32 bit
 void WriteBmp(const CaptureLog& cap, const char* name, const std::vector<uint8_t>& px, uint32_t w, uint32_t h) {
-    FILE* f = _wfopen((cap.dir / (std::string(name) + ".bmp")).c_str(), L"wb");
+    FILE* f = OpenCaptureFile(cap.dir / (std::string(name) + ".bmp"), true);
     if (!f) return;
     uint8_t hd[kBmpHeaderBytes] = {'B', 'M'};
     auto put = [&](int o, uint32_t v) { std::memcpy(hd + o, &v, 4); };
@@ -1056,6 +1074,7 @@ void WriteBmp(const CaptureLog& cap, const char* name, const std::vector<uint8_t
     fclose(f);
 }
 
+#ifdef _WIN32
 app::Renderer Renderer(app::Renderer setting) { return setting; }
 
 std::unique_ptr<Backend> CreateRenderer(app::Renderer setting) {
@@ -1065,7 +1084,16 @@ std::unique_ptr<Backend> CreateRenderer(app::Renderer setting) {
         default: return CreateBackend();
     }
 }
+#else
+// Linux has the Vulkan renderer alone, whatever a settings file written on Windows names
+app::Renderer Renderer(app::Renderer) { return app::Renderer::Vulkan; }
 
+std::unique_ptr<Backend> CreateRenderer(app::Renderer) { return CreateVulkanBackend(); }
+
+bool D3D12Supported() { return false; }
+#endif
+
+#ifdef _WIN32
 bool D3D12Supported() {
     Microsoft::WRL::ComPtr<IDXGIFactory6> f6;
     Microsoft::WRL::ComPtr<IDXGIAdapter1> adapter;
@@ -1147,6 +1175,30 @@ const HdrDisplay& HdrWatch::Update() {
          display_.paper);
     return display_;
 }
+
+#else
+// Linux: HDR is on for the window when SDL says the compositor shows it so (Wayland with colour management). SDL gives
+// SDR white as a multiple of 80 nits, 1 when it can't tell, and the display's peak as a multiple of SDR white.
+const HdrDisplay& HdrWatch::Update() {
+    constexpr float kSdlWhiteNits = 80.0f;
+    auto* window = static_cast<SDL_Window*>(app::Window());
+    SDL_PropertiesID props = window ? SDL_GetWindowProperties(window) : 0;
+    HdrDisplay now;
+    now.on = props && SDL_GetBooleanProperty(props, SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN, false);
+    if (now.on) {
+        float white = SDL_GetFloatProperty(props, SDL_PROP_WINDOW_SDR_WHITE_LEVEL_FLOAT, 1.0f);
+        float headroom = SDL_GetFloatProperty(props, SDL_PROP_WINDOW_HDR_HEADROOM_FLOAT, 1.0f);
+        if (white > 1.0f) now.paper = white * kSdlWhiteNits;
+        if (headroom > 1.0f) now.peak = now.paper * headroom;
+    }
+    if (known_ && now.on == display_.on && now.paper == display_.paper && now.peak == display_.peak) return display_;
+    known_ = true;
+    display_ = now;
+    g_hdr_on = now.on;
+    LOGR("Display HDR: %s, peak %.0f nits, SDR white %.0f nits", now.on ? "on" : "off", now.peak, now.paper);
+    return display_;
+}
+#endif
 
 bool HdrOn() { return g_hdr_on; }
 

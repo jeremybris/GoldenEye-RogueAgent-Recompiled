@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "audio/audio.h"
+#include "core/host_file.h"
 #include "core/log.h"
 #include "gpu/capture.h"
 #include "kernel/kernel.h"

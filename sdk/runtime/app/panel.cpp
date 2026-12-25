@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
@@ -17,6 +18,7 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#endif
 
 #include "app/app.h"
 #include "audio/audio.h"
@@ -47,8 +49,17 @@ constexpr uint32_t kMsaaValues[] = {0, 2, 4, 8};
 const char* const kMsaaNames[] = {"OFF", "2x", "4x", "8x"};
 constexpr uint32_t kAnisoValues[] = {0, 2, 4, 8, 16};
 const char* const kAnisoNames[] = {"OFF", "2x", "4x", "8x", "16x"};
+#ifdef _WIN32
 constexpr Renderer kRenderers[] = {Renderer::D3D12, Renderer::D3D11, Renderer::Vulkan};
 const char* const kRendererNames[] = {"DIRECTX 12", "DIRECTX 11", "VULKAN"};
+#else
+// Vulkan alone, so there is no row for it
+constexpr Renderer kRenderers[] = {Renderer::Vulkan};
+const char* const kRendererNames[] = {"VULKAN"};
+// what the window thread gives GameInfo::message (app.h); F10 is no system key here
+constexpr uint32_t WM_KEYDOWN = kMsgKeyDown, WM_SYSKEYDOWN = 0x0104, WM_SYSKEYUP = 0x0105;
+constexpr uintptr_t VK_ESCAPE = 0x1B, VK_F10 = 0x79;
+#endif
 constexpr uint32_t kFpsCaps[] = {30, 60, 75, 90, 120, 144, 165, 240, 360, kFpsCapRefresh, 0};
 // in DisplayMode order
 const char* const kDisplayModeNames[] = {"FULLSCREEN", "BORDERLESS", "WINDOWED"};
@@ -181,6 +192,7 @@ std::string MonitorText(const Monitor& m) {
     return m.primary ? text + " (PRIMARY)" : text;
 }
 
+#ifdef _WIN32
 // smallest first so Left steps down
 std::vector<Mode> ReadModes(const std::wstring& monitor) {
     std::vector<Mode> modes;
@@ -197,11 +209,16 @@ std::vector<Mode> ReadModes(const std::wstring& monitor) {
     });
     return modes;
 }
+#endif
 
 const std::vector<Mode>& Modes(const std::string& monitor) {
     static std::map<std::string, std::vector<Mode>> cache;
     auto [it, fresh] = cache.try_emplace(monitor);
+#ifdef _WIN32
     if (fresh) it->second = ReadModes(std::wstring(monitor.begin(), monitor.end()));
+#else
+    if (fresh) it->second = MonitorModes(monitor);
+#endif
     return it->second;
 }
 
@@ -252,7 +269,7 @@ bool Offered(Renderer r) {
 }
 
 // Direct3D 11 always starts: the row has a choice when another renderer does too
-bool RendererChoice() { return Offered(Renderer::D3D12) || Offered(Renderer::Vulkan); }
+bool RendererChoice() { return std::size(kRenderers) > 1 && (Offered(Renderer::D3D12) || Offered(Renderer::Vulkan)); }
 
 // the setting's renderer in kRenderers, the one the game swaps to at its next frame
 int RendererIndex(const Settings& s) {

@@ -1,4 +1,5 @@
 // the settings file beside the exe
+#ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
@@ -6,6 +7,7 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#endif
 
 #include <algorithm>
 #include <cstdlib>
@@ -42,11 +44,16 @@ std::filesystem::path File() { return DataDir() / kGame.settings; }
 
 }  // namespace
 
+#ifdef _WIN32
 // Wine and Proton run Vulkan natively and Direct3D through a translation layer
 Renderer DefaultRenderer() {
     if (GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "wine_get_version")) return Renderer::Vulkan;
     return gpu::D3D12Supported() ? Renderer::D3D12 : Renderer::D3D11;
 }
+#else
+// Linux has no Direct3D
+Renderer DefaultRenderer() { return Renderer::Vulkan; }
+#endif
 
 Settings& Get() {
     static Settings s;
@@ -75,6 +82,9 @@ void Load() {
     s.msaa = std::min(t["msaa"].value_or(s.msaa), 8u);
     s.aniso = t["anisotropic_filtering"].value_or(s.aniso);
     s.renderer = ParseRenderer(t, s.renderer);
+#ifndef _WIN32
+    s.renderer = Renderer::Vulkan;  // whatever a settings file brought along from Windows says
+#endif
     s.custom_textures = t["custom_textures"].value_or(s.custom_textures);
     s.dump_textures = t["dump_textures"].value_or(s.dump_textures);
     s.texture_dump_format = std::min(t["texture_dump_format"].value_or(s.texture_dump_format), 1u);
@@ -133,7 +143,12 @@ void Save() {
     std::ofstream f(tmp);
     f << Table() << "\n";
     f.close();
+#ifdef _WIN32
     if (f) MoveFileExW(tmp.c_str(), File().c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
+#else
+    std::error_code ec;
+    if (f) std::filesystem::rename(tmp, File(), ec);  // replaces the old file in one step
+#endif
 }
 
 void LogSettings() {
@@ -145,6 +160,7 @@ void LogSettings() {
         if (!line.empty()) LOGR("  %s", line.c_str());
 }
 
+#ifdef _WIN32
 Mode Desktop() {
     HMONITOR mon = MonitorFromWindow(static_cast<HWND>(Window()), MONITOR_DEFAULTTOPRIMARY);
     MONITORINFOEXW mi{};
@@ -155,7 +171,9 @@ Mode Desktop() {
         return {dm.dmPelsWidth, dm.dmPelsHeight};
     return {uint32_t(GetSystemMetrics(SM_CXSCREEN)), uint32_t(GetSystemMetrics(SM_CYSCREEN))};
 }
+#endif  // Linux: Desktop is window_linux.cpp's, where SDL is asked on the main thread
 
+#ifdef _WIN32
 namespace {
 
 BOOL CALLBACK AddMonitor(HMONITOR monitor, HDC, LPRECT, LPARAM list) {
@@ -203,6 +221,7 @@ void* FindMonitor(const std::string& device) {
     if (!device.empty()) EnumDisplayMonitors(nullptr, nullptr, MatchMonitor, LPARAM(&search));
     return search.found ? search.found : MonitorFromPoint(POINT{0, 0}, MONITOR_DEFAULTTOPRIMARY);
 }
+#endif  // Linux: Monitors is window_linux.cpp's
 
 Mode Output() {
     const Settings& s = Get();
@@ -210,6 +229,7 @@ Mode Output() {
     return Desktop();
 }
 
+#ifdef _WIN32
 // Output for every frame: the desktop mode lookup reads the registry, so it runs again only when the resolution
 // setting or the window's monitor changes
 Mode CachedOutput() {
@@ -231,6 +251,10 @@ Mode CachedOutput() {
     }
     return mode;
 }
+#else
+// Linux: Desktop off the main thread is what that thread read last, which costs nothing to ask again
+Mode CachedOutput() { return Output(); }
+#endif
 
 // asked per frame and per HUD quad: CachedOutput costs a monitor lookup, the registry only on a change
 uint32_t g_widescreen = 0;

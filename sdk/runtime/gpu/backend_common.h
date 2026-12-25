@@ -1,6 +1,7 @@
 #pragma once
 // What the Direct3D backends share: formats and sizes, guest state read into draw constants and pipeline keys,
 // target bookkeeping, the perf diagnostic
+#ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
@@ -11,6 +12,9 @@
 #include <d3dcommon.h>
 #include <dxgi1_6.h>
 #include <wrl/client.h>
+#else
+#include "gpu/win_types.h"
+#endif
 
 #include <chrono>
 #include <cstdint>
@@ -239,8 +243,10 @@ constexpr int kRampBlue = 512;
 
 // diagnostics
 bool CaptureOn();  // F3 captures only with diag::CaptureDir set
+#ifdef _WIN32
 // shows the back buffer
 void PresentFrame(IDXGISwapChain* swap, bool tearing);
+#endif
 void LogPerf();    // once a second with diag::Perf
 
 // guest values
@@ -339,9 +345,11 @@ void CaptureShaders(CaptureLog& cap, const State& s, const Assembled& a, const D
 // BGRA rows w x h as name.bmp
 void WriteBmp(const CaptureLog& cap, const char* name, const std::vector<uint8_t>& px, uint32_t w, uint32_t h);
 
+#ifdef _WIN32
 // the output showing monitor mon, false when no adapter has it; Windows' SDR brightness there in nits
 bool FindOutput(IDXGIFactory4* factory, HMONITOR mon, DXGI_OUTPUT_DESC1& desc);
 float SdrWhiteNits(HMONITOR mon);
+#endif
 
 // HDR10 output: a display with Windows HDR on, its peak and SDR white in nits
 struct HdrDisplay {
@@ -355,8 +363,12 @@ public:
     const HdrDisplay& Update();
 
 private:
+#ifdef _WIN32
     Microsoft::WRL::ComPtr<IDXGIFactory4> factory_;  // one made before Windows HDR was switched no longer tells
     HMONITOR mon_ = nullptr;
+#else
+    bool known_ = false;
+#endif
     HdrDisplay display_;
 };
 bool HdrOn();  // any thread: what the last look up found

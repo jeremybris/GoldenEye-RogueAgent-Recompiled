@@ -2,7 +2,7 @@
 
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
-An unofficial native PC port of the original Xbox version of GoldenEye: Rogue Agent (USA), with extended graphics options and other enhancements.
+An unofficial native Windows and Linux port of the original Xbox version of GoldenEye: Rogue Agent (USA), with extended graphics options and other enhancements.
 
 This port was created using the [Xbox XBE Recomp](https://github.com/TGP482/XboxXBE-Recomp) tool.
 
@@ -21,9 +21,15 @@ Download `GoldenEyeRA-<version>-Windows-x64.zip` from [Releases](https://github.
 
 To use a disc image or a folder of extracted files where it is, instead of the `assets` folder, start the game with `--game`: `GoldenEyeRA.exe --game "D:\Games\GoldenEye.iso"`.
 
+### Linux
+
+Download `GoldenEyeRA-<version>-Linux-x64.tar.xz` instead, extract it, put your disc image in `assets` and run `./GoldenEyeRA`. The first start compiles the game's code with the compiler in the archive. Settings and saves are the same files as on Windows, so copy `hdd` across to carry on. It is a native build: SDL3 for the window, input and sound, and Vulkan for the picture.
+
+The Linux build is new and has only been run on a software Vulkan driver under X11. A real graphics card, a real controller, Wayland, HDR, several monitors and system link are untested there.
+
 ### With RecompLauncher
 
-The release zip carries a `recomplauncher.json`, so [RecompLauncher](https://recomplauncher.com) can ask for your disc image, compile the game's code without a window, show the settings on the game's page and back up your saves. The game then keeps everything it writes (settings, saves, logs, caches, texture packs and the compiled code) in `recompdata` inside its folder instead of beside the exe. To carry on with files from a copy you ran without the launcher, copy its `hdd` folder and `settings.toml` into `recompdata`.
+The release archives carry a `recomplauncher.json`, so [RecompLauncher](https://recomplauncher.com) can ask for your disc image, compile the game's code without a window, show the settings on the game's page and back up your saves. The game then keeps everything it writes (settings, saves, logs, caches, texture packs and the compiled code) in `recompdata` inside its folder instead of beside the exe. To carry on with files from a copy you ran without the launcher, copy its `hdd` folder and `settings.toml` into `recompdata`.
 
 ## Features
 
@@ -39,7 +45,7 @@ The release zip carries a `recomplauncher.json`, so [RecompLauncher](https://rec
 - **Colour Blind Mode** - Adjusts the colours for Protanopia, Deuteranopia or Tritanopia.
 
 ### Graphics
-- **Renderer** - Choose between DirectX 12, DirectX 11 and Vulkan.
+- **Renderer** - Choose between DirectX 12, DirectX 11 and Vulkan. Linux always uses Vulkan.
 - **Multisample Antialiasing (MSAA)** - Enables 2x, 4x or 8x MSAA to smooth jagged edges while preserving a sharp image.
 - **Anisotropic Filtering** - Forces the selected anisotropic filtering level on all textures.
 
@@ -90,10 +96,12 @@ Supports Xbox, PlayStation and Switch controllers, with hot plugging and rumble.
 
 ### Minimum
 - **OS**
-  - Windows 10 64-bit
-- **GPU** with support for Direct3D 12, Direct3D 11 or Vulkan 1.3
+  - Windows 10 64-bit, or 64-bit x86 Linux with glibc 2.35 or newer (Ubuntu 22.04, Debian 12, SteamOS 3)
+- **GPU** with support for Direct3D 12, Direct3D 11 or Vulkan 1.3 (Vulkan 1.3 on Linux)
 
 ## Building
+
+These steps are for Windows, see [Building on Linux](#building-on-linux) for the other.
 
 ### 1. Clone the Repository
 Clone this repository using [Git](https://git-scm.com/).
@@ -110,11 +118,26 @@ Run `build.bat`. The first build recompiles the game and takes a while. The exe 
 ### 5. Pack a Release
 Run `release.bat v0.1.0` with the release's version (needs [7-Zip](https://www.7-zip.org)). It writes `GoldenEyeRA-v0.1.0-Windows-x64.zip`, with `recomplauncher.json` beside the exe and no game code.
 
+### Building on Linux
+1. Install the tools and the packages SDL builds against. On Ubuntu or Debian (CMake must be 3.25 or newer):
+   ```sh
+   sudo apt install clang lld cmake ninja-build git python3 pkg-config libx11-dev libxext-dev libxrandr-dev \
+     libxcursor-dev libxi-dev libxfixes-dev libxss-dev libxkbcommon-dev libxtst-dev libwayland-dev \
+     wayland-protocols libegl-dev libgl-dev libgles-dev libdrm-dev libgbm-dev libdecor-0-dev libasound2-dev \
+     libpulse-dev libpipewire-0.3-dev libdbus-1-dev libudev-dev
+   ```
+2. Run `GE_ISO="<your image>.iso" tools/build.sh`. It takes `default.xbe` from your disc image and writes `GoldenEyeRA`, `libdxcompiler.so` and `compiler` to `out/build/linux-release`.
+3. Start `out/build/linux-release/GoldenEyeRA --game "<your image>.iso"`. The first start compiles the game's code.
+
+`tools/package-linux.sh v0.1.3 --llvm /usr/lib/llvm-15` packs a release with that Clang and LLD in it. A build runs on systems with the glibc of the one it was built on or newer, so releases are built on Ubuntu 22.04.
+
 ## Status
 
 Checked with scripted input on Direct3D 12: all 19 campaign levels and 32 multiplayer maps start and draw, new profile to first mission, saving and loading a profile, pausing, one-minute fights at 60 fps. Direct3D 11 and Vulkan: one level each. Quit Game from the main menu, with and without a level played first. Recomp Settings from both menus, with resolution and widescreen changed in a level. Cheats: hits, own grenades, a shotgun and grenades in two levels, switched on in the menu during a level, and no effect in a multiplayer map. Falls and pits with Invincibility are not checked yet. Every row of Recomp Settings, Apply and Defaults with a stand-in Xbox controller, D-pad and stick. Frame times in borderless: no late frame during play in a level whose shaders are in the cache, short stalls the first time an effect is drawn. With the arguments and folder RecompLauncher gives it: compiling, cut short and carried on, an update in place, a new profile saved and loaded, Quit Game, and the main menu from extracted files.
 
-Not checked yet: a full playthrough, moving from one mission to the next, split screen, system link, a real controller, Recomp Settings with the game as extracted files instead of a disc image, a full 7.3 GB disc dump, RecompLauncher itself and Linux through Proton. Xbox Live does not work.
+On Linux, with a software Vulkan driver under X11 and keyboard and mouse: the first start's compiling, the menus, a new profile to the first mission, three other missions for a short while, saving and loading a profile, Recomp Settings with F10, borderless and windowed, sound reaching the output, and Quit Game. A virtual Xbox controller played in a mission and changed Recomp Settings.
+
+Not checked yet: a full playthrough, moving from one mission to the next, split screen, system link, a real controller, Recomp Settings with the game as extracted files instead of a disc image, a full 7.3 GB disc dump, RecompLauncher itself, and Linux with a real graphics card, a controller or Wayland. Xbox Live does not work.
 
 ## Testing tools
 

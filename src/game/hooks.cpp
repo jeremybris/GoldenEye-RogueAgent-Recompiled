@@ -6,6 +6,7 @@
 #include "app/app.h"
 #include "app/panel.h"
 #include "common/mouse.h"
+#include "core/host_file.h"
 #include "core/log.h"
 #include "game/cheats.h"
 #include "game/ui_patch.h"

@@ -1,6 +1,8 @@
 #include "gpu/shader_builds.h"
 
+#ifdef _WIN32
 #include <d3dcompiler.h>
+#endif
 
 #include <algorithm>
 #include <cstring>
@@ -79,6 +81,7 @@ void DropBuilds() {
     });
 }
 
+#ifdef _WIN32
 ComPtr<ID3DBlob> ShaderBuilds::CompileDxbc(const std::string& src, const std::string& entry,
                                            const std::string& profile, std::string& errors) {
     ComPtr<ID3DBlob> code;
@@ -89,6 +92,7 @@ ComPtr<ID3DBlob> ShaderBuilds::CompileDxbc(const std::string& src, const std::st
     if (err) errors = static_cast<const char*>(err->GetBufferPointer());
     return nullptr;
 }
+#endif
 
 void ShaderBuilds::Both(uint64_t first, uint64_t second, ID3DBlob*& a, ID3DBlob*& b) {
     if (!Ready(first) && !Ready(second)) PostBuild([this, second] { Code(second); });
@@ -114,7 +118,12 @@ uint64_t ShaderBuilds::Register(std::string src, const char* entry, const char* 
 // the code an earlier run compiled from the same source
 bool ShaderBuilds::FromStore(uint64_t hash, Shader& s) {
     std::vector<uint8_t> data;
-    if (!CompiledShaders().Find(hash, data) || FAILED(D3DCreateBlob(data.size(), &s.code))) return false;
+    if (!CompiledShaders().Find(hash, data)) return false;
+#ifdef _WIN32
+    if (FAILED(D3DCreateBlob(data.size(), &s.code))) return false;
+#else
+    s.code.Attach(new ID3DBlob(data.size()));
+#endif
     std::memcpy(s.code->GetBufferPointer(), data.data(), data.size());
     s.state = State::Done;
     return true;

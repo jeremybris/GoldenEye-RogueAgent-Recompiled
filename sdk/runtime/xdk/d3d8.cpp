@@ -1,5 +1,6 @@
 // Direct3D 8 (XDK 4831, 5659 and 5849) entry points the title calls, implemented on the host renderer.
 // Resource creation, locking and the XG helpers stay recompiled: they only manage memory.
+#ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
@@ -7,6 +8,7 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#endif
 
 #include <algorithm>
 #include <atomic>
@@ -438,6 +440,7 @@ void SetFrameBuffers(const char* caller, uint32_t pp) {
         g_backend = gpu::CreateThreadedBackend(gpu::CreateRenderer(renderer), renderer);
         if (!g_backend->Init(w, h)) {
             LOGE("d3d: renderer init failed");
+#ifdef _WIN32
             wchar_t text[160];
             swprintf(text, std::size(text),
                      L"%hs could not be started. Make sure your graphics card supports it and its driver is up to "
@@ -445,6 +448,12 @@ void SetFrameBuffers(const char* caller, uint32_t pp) {
                      app::RendererName(renderer));
             // no owner window: this runs on the title's thread and the window may already be fullscreen over the box
             MessageBoxW(nullptr, text, app::kGame.short_title, MB_ICONERROR | MB_TOPMOST);
+#else
+            std::string text = std::string(app::RendererName(renderer)) +
+                               " could not be started. Make sure your graphics card supports it and its driver is "
+                               "up to date.";
+            app::MessageBox(std::filesystem::path(app::kGame.short_title).string(), text, true);
+#endif
             kernel::Shutdown(1);
         }
     }
@@ -927,15 +936,26 @@ struct PerfFrame {
     static double Ms(Clock::time_point from, Clock::time_point to) {
         return std::chrono::duration<double, std::milli>(to - from).count();
     }
-    static ULONG64 Cycles() {
+    static uint64_t Cycles() {
+#ifdef _WIN32
         ULONG64 n = 0;
         QueryThreadCycleTime(GetCurrentThread(), &n);
         return n;
+#else
+        // the thread's processor time in time stamp counts, at the counter's rate over the run so far
+        static const Clock::time_point began = Clock::now();
+        static const uint64_t began_tsc = __rdtsc();
+        timespec t{};
+        clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t);
+        double run = Ms(began, Clock::now());
+        double used = double(t.tv_sec) * 1e3 + double(t.tv_nsec) * 1e-6;
+        return run > 1 ? uint64_t(used * double(__rdtsc() - began_tsc) / run) : 0;
+#endif
     }
     static inline Clock::time_point last;  // the end of the frame before
-    static inline ULONG64 last_cycles = 0, last_tsc = 0;
+    static inline uint64_t last_cycles = 0, last_tsc = 0;
     Clock::time_point start = Clock::now(), presented = start;
-    ULONG64 cycles = 0, tsc = 0;
+    uint64_t cycles = 0, tsc = 0;
     PerfFrame() {
         if (!diag::Perf()) return;
         cycles = Cycles() - last_cycles;

@@ -1,7 +1,8 @@
 #pragma once
 #include <cstdint>
 
-// The mouse and what the keyboard means just now. Windows' raw input; the Linux build has the scripted mouse alone.
+// The mouse and what the keyboard means just now. Windows' raw input; on Linux the runtime's window gives
+// the counts (app::MouseLook).
 namespace mouse {
 
 extern uint32_t sensitivity;  // settings.toml: mouse_sensitivity in percent, 100 = 0.04 degrees a count

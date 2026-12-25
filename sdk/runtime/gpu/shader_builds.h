@@ -1,5 +1,6 @@
 // Shaders and pipelines built off the render thread.
 #pragma once
+#ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
@@ -9,6 +10,9 @@
 #include <windows.h>
 #include <d3dcommon.h>
 #include <wrl/client.h>
+#else
+#include "gpu/win_types.h"
+#endif
 
 #include <chrono>
 #include <condition_variable>
@@ -34,7 +38,11 @@ public:
     // null with the errors when it fails
     using Compiler = Microsoft::WRL::ComPtr<ID3DBlob> (*)(const std::string& src, const std::string& entry,
                                                           const std::string& profile, std::string& errors);
+    #ifdef _WIN32
     explicit ShaderBuilds(Compiler compiler = CompileDxbc) : compiler_(compiler) {}
+#else
+    explicit ShaderBuilds(Compiler compiler) : compiler_(compiler) {}
+#endif
     uint64_t Register(std::string src, const char* entry, const char* profile);
     ID3DBlob* Code(uint64_t hash);  // null when it does not compile, the errors logged once
     void Both(uint64_t first, uint64_t second, ID3DBlob*& a, ID3DBlob*& b);  // Code of two, side by side

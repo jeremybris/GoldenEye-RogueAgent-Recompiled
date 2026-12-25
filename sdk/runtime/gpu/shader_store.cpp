@@ -6,6 +6,7 @@
 #include <system_error>
 
 #include "app/app.h"
+#include "core/host_file.h"
 #include "core/log.h"
 #include "gpu/shaders.h"
 

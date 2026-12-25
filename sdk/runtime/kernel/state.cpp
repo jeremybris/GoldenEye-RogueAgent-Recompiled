@@ -5,6 +5,7 @@
 #include <fstream>
 #include <system_error>
 
+#include "core/host_file.h"
 #include "kernel/kernel.h"
 
 namespace kernel {
