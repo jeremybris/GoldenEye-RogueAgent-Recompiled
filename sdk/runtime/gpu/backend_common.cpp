@@ -471,6 +471,80 @@ std::string VertexHlsl(const State& s, const Assembled& a, const DrawShaders& sh
     return sh.variant ? g_shader_hooks->Vertex(std::move(src), sh.variant) : src;
 }
 
+namespace {
+
+// BuildAhead's order: what most draws use, what they use with a target's picture bound, a screen quad's
+enum AheadRank { kAheadPlain, kAheadTarget, kAheadQuad };
+
+// the definition's pixel shader with the stages of the masks bound, as targets and as linear textures
+std::string AheadPixelHlsl(const std::shared_ptr<PixelShader>& ps, bool alpha_test, bool quad, uint32_t bound,
+                           uint32_t targets, uint32_t wide, uint32_t rects) {
+    auto s = std::make_unique<State>();
+    PixelRegisters(*ps, [&](uint32_t method, uint32_t v) { s->simple[method >> 2] = v; });
+    s->ps = ps;
+    s->rs[kRsPsTextureModes] = ps->def[kDefTextureModes];
+    s->simple[kMAlphaTestEnable >> 2] = alpha_test;
+    TexInfo tex[4];
+    for (int i = 0; i < 4; i++) {
+        uint32_t mode = ps->def[kDefTextureModes] >> (i * 5) & 0x1F;
+        if (!mode || !(bound >> i & 1)) continue;
+        tex[i].kind = mode == 3 ? kTexCube : mode == 2 ? kTex3D : kTex2D;
+        if (targets >> i & 1) tex[i].flags |= kTexTarget;
+        if (wide >> i & 1) tex[i].flags |= kTexWide;
+        tex[i].rect = rects >> i & 1;
+    }
+    PixelKey k = MakePixelKey(*s, tex);
+    k.quad = quad;
+    return PixelHlsl(k);
+}
+
+}  // namespace
+
+void BuildAhead(Backend& to, const std::shared_ptr<VertexShader>& vs) {
+    if (vs->program.empty()) return;  // fixed function: the source follows the state at the draw
+    for (bool quad : {false, true}) {
+        to.BuildAhead([vs, quad] {
+            auto s = std::make_unique<State>();
+            s->vs = vs;
+            s->vs_handle = vs->handle;
+            Assembled a;
+            DeclaredInputs(*vs, a.regs, a.decode);
+            DrawShaders sh;
+            sh.prog = true;
+            std::string src = ReversedDepthHlsl(VertexHlsl(*s, a, sh));
+            return quad ? QuadHlsl(std::move(src)) : src;
+        }, true, quad ? kAheadQuad : kAheadPlain);
+    }
+}
+
+void BuildAhead(Backend& to, const std::shared_ptr<PixelShader>& ps) {
+    uint32_t used = 0;  // stages the definition samples
+    for (uint32_t i = 0; i < 4; i++) used |= uint32_t((ps->def[kDefTextureModes] >> (i * 5) & 0x1F) != 0) << i;
+    auto build = [&](int rank, bool quad, uint32_t targets, uint32_t wide, uint32_t rects,
+                     bool textures = true) {
+        for (bool alpha_test : {false, true}) {
+            to.BuildAhead([=] { return AheadPixelHlsl(ps, alpha_test, quad, textures ? 15 : 0, targets, wide, rects); },
+                          false, rank);
+        }
+    };
+    build(kAheadPlain, false, 0, 0, 0);
+    if (used) build(kAheadPlain, false, 0, 0, 0, false);  // drawn with no texture bound
+    // a shadow or a reflection beside the first stage's texture
+    for (uint32_t targets = 2; targets < 16; targets += 2) {
+        if ((targets & used) == targets) build(kAheadTarget, false, targets, 0, 0);
+    }
+    build(kAheadQuad, true, 0, 0, 0);
+    if (!used) return;
+    build(kAheadQuad, true, 0, 0, 0, false);
+    // a pass over the screen reads targets at every stage, or a linear texture at the first
+    build(kAheadQuad, true, used, 0, 0);
+    build(kAheadQuad, true, used, used, 0);
+    if (!(used & 1)) return;
+    build(kAheadQuad, true, 0, 0, 1);
+    build(kAheadQuad, false, 0, 0, 1);
+    build(kAheadQuad, false, 1, 1, 1);
+}
+
 void KeyBlend(const State& s, PsoKey& k) {
     k.blend = SimpleState(s, kMBlendEnable) != 0;
     if (k.blend) {
@@ -854,6 +928,29 @@ static void LogLateFrame(const Perf& was, double ms) {
          (unsigned long long)(p.newtex - was.newtex), (unsigned long long)(p.texups - was.texups),
          double(p.texup_bytes - was.texup_bytes) / 1048576.0, (unsigned long long)(p.targets - was.targets),
          (unsigned long long)(p.psos - was.psos));
+}
+
+// a gap a player sees, with what filled it: in every log, so a stutter in someone's play can be looked up afterwards.
+// Loading shows up too
+void LogStutter() {
+    constexpr double kGapMs = 50;
+    constexpr double kAwayMs = 10000;  // paused in the background
+    constexpr int kMostLines = 300;
+    static PerfClock::time_point last = PerfClock::now();
+    static Perf was;
+    static int lines = 0;
+    const Perf& p = g_perf;
+    double ms = PerfMs(last);
+    double title = g_title_longest_us.exchange(0) / 1000.0;
+    if (ms >= kGapMs && ms < kAwayMs && lines < kMostLines) {
+        lines++;
+        LOGR("stutter: %.0f ms without a new picture | the game's own code %.0f ms, shaders waited for %.0f ms, the screen %.0f ms | "
+             "%llu frames held for shaders, %llu new shaders, %llu new textures",
+             ms, title, p.compile - was.compile, p.swap - was.swap, (unsigned long long)(p.held - was.held),
+             (unsigned long long)(p.shaders - was.shaders), (unsigned long long)(p.newtex - was.newtex));
+    }
+    last = PerfClock::now();
+    was = p;
 }
 
 void LogPerf() {

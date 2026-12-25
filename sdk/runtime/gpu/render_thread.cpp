@@ -269,6 +269,11 @@ public:
         cur_->cmds.push_back(c);
     }
 
+    void BuildAhead(std::function<std::string()> hlsl, bool vertex, int rank) override {
+        inner_->BuildAhead(hlsl, vertex, rank);
+        ahead_.push_back({std::move(hlsl), vertex, rank});
+    }
+
     void Flush() override {
         if (g_calls) g_calls.Add("wait until the gpu is idle");
         cur_->cmds.push_back(Cmd{Op::Flush});
@@ -376,6 +381,7 @@ private:
     // the new renderer starts without the old one's targets: nothing it holds is newer than guest memory
     void Restarted() {
         if (!ramp_.empty()) inner_->SetGamma(ramp_.data());
+        for (const Ahead& a : ahead_) inner_->BuildAhead(a.hlsl, a.vertex, a.rank);
         written_.clear();
         read_.clear();
     }
@@ -623,6 +629,12 @@ private:
     }
 
     std::unique_ptr<Backend> inner_;
+    struct Ahead {
+        std::function<std::string()> hlsl;
+        bool vertex;
+        int rank;
+    };
+    std::vector<Ahead> ahead_;  // BuildAhead's, for a renderer swapped in later
     bool live_;
     app::Renderer renderer_;
     uint32_t width_ = 0, height_ = 0;  // the guest size Init had, for a renderer swapped in

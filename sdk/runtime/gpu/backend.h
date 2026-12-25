@@ -1,7 +1,9 @@
 #pragma once
 #include <atomic>
 #include <cstdint>
+#include <functional>
 #include <memory>
+#include <string>
 
 #include "app/app.h"
 #include "gpu/state.h"
@@ -18,6 +20,9 @@ enum : uint32_t {
     kClearZ = 0x01,
     kClearStencil = 0x02,
 };
+
+// the longest the title's own code took between two presents since LogStutter last looked, in microseconds
+inline std::atomic<uint32_t> g_title_longest_us{0};
 
 class Backend {
 public:
@@ -46,6 +51,8 @@ public:
     // false when there is none recent; RecordLate (in order with the draws) starts a copy for a later lock
     virtual bool DeliverLate(uint32_t) { return false; }
     virtual void RecordLate(uint32_t) {}
+    // a shader the title may draw with later: compiled in the background, the lowest rank first; any thread
+    virtual void BuildAhead(std::function<std::string()> /*hlsl*/, bool /*vertex*/, int /*rank*/) {}
     virtual void Flush() = 0;
     virtual void SetGamma(const uint8_t* ramp /*3 x 256*/) = 0;
     // visibility tests: draws count passing pixels while simple[kMCountEnable / 4] is set, ClearReport zeroes the
@@ -67,6 +74,11 @@ public:
 private:
     uint32_t fence_ = 0;
 };
+
+// The shaders a draw with a program or a definition is most likely to need, built before one asks for them: a title
+// makes most of its shaders while it loads, and one built at its first draw holds the picture meanwhile
+void BuildAhead(Backend& to, const std::shared_ptr<VertexShader>& vs);
+void BuildAhead(Backend& to, const std::shared_ptr<PixelShader>& ps);
 
 std::unique_ptr<Backend> CreateBackend();  // Direct3D 12
 std::unique_ptr<Backend> CreateD3D11Backend();

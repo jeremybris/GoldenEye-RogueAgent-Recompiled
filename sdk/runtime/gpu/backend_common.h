@@ -78,7 +78,7 @@ struct Perf {
 extern Perf g_perf;
 struct PerfScope {
     double& acc;
-    bool on = diag::Perf();
+    bool on = diag::Perf();  // or true for what runs seldom and LogStutter names
     PerfClock::time_point t = on ? PerfClock::now() : PerfClock::time_point{};
     ~PerfScope() {
         if (on) acc += PerfMs(t);
@@ -248,6 +248,7 @@ bool CaptureOn();  // F3 captures only with diag::CaptureDir set
 void PresentFrame(IDXGISwapChain* swap, bool tearing);
 #endif
 void LogPerf();    // once a second with diag::Perf
+void LogStutter();  // after each frame shown, without it
 
 // guest values
 float Bits(uint32_t v);

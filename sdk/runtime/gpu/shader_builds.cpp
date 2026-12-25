@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cstring>
 #include <deque>
+#include <map>
 #include <thread>
 
 #include "core/log.h"
@@ -24,8 +25,13 @@ struct Pool {
     std::condition_variable wake;
     std::condition_variable idle;  // running fell to 0
     std::deque<std::function<void()>> jobs;
+    std::multimap<int, std::function<void()>> ahead;  // PostAhead's by rank
     bool started = false;
+    int threads = 0;
     int running = 0;
+    int running_ahead = 0;
+
+    bool AheadMayRun() const { return !ahead.empty() && running_ahead < std::max(threads / 2, 1); }
 };
 
 // never freed: build threads may still run when the process exits
@@ -34,42 +40,72 @@ Pool& Builds() {
     return *p;
 }
 
+void LowerThread(bool low) {
+#ifdef _WIN32
+    SetThreadPriority(GetCurrentThread(), low ? THREAD_PRIORITY_LOWEST : THREAD_PRIORITY_NORMAL);
+#else
+    (void)low;  // a thread may not raise itself again there
+#endif
+}
+
 void Run() {
     Pool& p = Builds();
     for (;;) {
         std::function<void()> job;
+        bool ahead;
         {
             std::unique_lock lock(p.lock);
-            p.wake.wait(lock, [&] { return !p.jobs.empty(); });
-            job = std::move(p.jobs.front());
-            p.jobs.pop_front();
+            p.wake.wait(lock, [&] { return !p.jobs.empty() || p.AheadMayRun(); });
+            ahead = p.jobs.empty();
+            if (ahead) {
+                job = std::move(p.ahead.begin()->second);
+                p.ahead.erase(p.ahead.begin());
+            } else {
+                job = std::move(p.jobs.front());
+                p.jobs.pop_front();
+            }
             p.running++;
+            p.running_ahead += ahead;
         }
+        // below the game's own threads, which a processor with few cores would otherwise share out evenly
+        if (ahead) LowerThread(true);
         job();
+        if (ahead) LowerThread(false);
         std::lock_guard lock(p.lock);
+        p.running_ahead -= ahead;
         if (--p.running == 0) p.idle.notify_all();
     }
 }
 
-void StartThreads() {
+void StartThreads(Pool& p) {
     // the title's thread, the render thread and audio keep theirs
     int cores = int(std::thread::hardware_concurrency());
     int n = std::clamp(cores / 2, 1, 8);
+    p.threads = n;
     for (int i = 0; i < n; i++) std::thread(Run).detach();
     LOGR("Shader build threads: %d", n);
 }
 
 }  // namespace
 
-void PostBuild(std::function<void()> job) {
+template <class Queue>
+static void Post(Queue queue) {
     Pool& p = Builds();
     {
         std::lock_guard lock(p.lock);
-        p.jobs.push_back(std::move(job));
-        if (!p.started) StartThreads();
+        queue(p);
+        if (!p.started) StartThreads(p);
         p.started = true;
     }
     p.wake.notify_one();
+}
+
+void PostBuild(std::function<void()> job) {
+    Post([&](Pool& p) { p.jobs.push_back(std::move(job)); });
+}
+
+void PostAhead(std::function<void()> job, int rank) {
+    Post([&](Pool& p) { p.ahead.emplace(rank, std::move(job)); });
 }
 
 void DropBuilds() {
@@ -77,6 +113,7 @@ void DropBuilds() {
     std::unique_lock lock(p.lock);
     p.idle.wait(lock, [&] {
         p.jobs.clear();  // each time: a running job may post another
+        p.ahead.clear();
         return p.running == 0;
     });
 }
@@ -113,6 +150,10 @@ uint64_t ShaderBuilds::Register(std::string src, const char* entry, const char* 
         it->second.profile = profile;
     }
     return hash;
+}
+
+void ShaderBuilds::Ahead(std::function<std::string()> source, const char* entry, const char* profile, int rank) {
+    PostAhead([this, source = std::move(source), entry, profile] { Code(Register(source(), entry, profile)); }, rank);
 }
 
 // the code an earlier run compiled from the same source

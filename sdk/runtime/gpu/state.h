@@ -147,6 +147,29 @@ struct PixelShader {
     uint32_t def[0xF0 / 4] = {};  // D3DPIXELSHADERDEF
 };
 
+// the combiner registers a definition loads, as set(method, value); its texture modes are a render state
+template <class Set>
+void PixelRegisters(const PixelShader& ps, Set set) {
+    const uint32_t* d = ps.def;
+    for (uint32_t i = 0; i < 8; i++) {
+        set(kMPsAlphaInputs + i * 4, d[0 + i]);
+        set(kMPsConstant0 + i * 4, d[10 + i]);
+        set(kMPsConstant1 + i * 4, d[18 + i]);
+        set(kMPsAlphaOutputs + i * 4, d[26 + i]);
+        set(kMPsRgbInputs + i * 4, d[34 + i]);
+        set(kMPsRgbOutputs + i * 4, d[45 + i]);
+    }
+    set(kMPsFinalAbcd, d[8]);
+    set(kMPsFinalEfgh, d[9]);
+    set(kMPsCompareMode, d[42]);
+    set(kMPsFinalConstant0, d[43]);
+    set(kMPsFinalConstant1, d[44]);
+    set(kMPsCombinerCount, d[53]);
+    set(kMPsDotMapping, d[55]);
+    set(kMPsInputTexture, d[56]);
+}
+constexpr uint32_t kDefTextureModes = 54;  // word of PixelShader::def
+
 struct Viewport {
     uint32_t x = 0, y = 0, w = 640, h = 480;
     float min_z = 0, max_z = 1;

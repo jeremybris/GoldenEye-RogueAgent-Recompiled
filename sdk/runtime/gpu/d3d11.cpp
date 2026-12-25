@@ -273,6 +273,9 @@ public:
     void SyncLate(uint32_t data) override;
     bool DeliverLate(uint32_t data) override;
     void RecordLate(uint32_t data) override;
+    void BuildAhead(std::function<std::string()> hlsl, bool vertex, int rank) override {
+        shaders_.Ahead(std::move(hlsl), "main", vertex ? "vs_5_0" : "ps_5_0", rank);
+    }
     void Flush() override;
     void SetGamma(const uint8_t* ramp) override;
     void ClearReport() override { counted_.clear(); }
@@ -1576,7 +1579,7 @@ const Program* D3D11Backend::EnsureProgram(const PsoKey& k, bool wait) {
         });
         return nullptr;
     }
-    PerfScope perf_compile{g_perf.compile};
+    PerfScope perf_compile{g_perf.compile, true};
     g_perf.psos++;
     Program& p = programs_[key];
     ID3DBlob *vs, *ps;
@@ -2452,6 +2455,7 @@ void D3D11Backend::Present(const Surface& front) {
     ReleaseOldTextures();
     CountFps();
     if (diag::Perf()) LogPerf();
+    else if (!hold) LogStutter();
     ApplySettings();
 }
 

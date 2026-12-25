@@ -580,6 +580,9 @@ public:
     bool DeliverLate(uint32_t data) override;
     void RecordLate(uint32_t data) override;
     // the GPU is idle after it: every report asked for so far is written, as a title waiting on one expects
+    void BuildAhead(std::function<std::string()> hlsl, bool vertex, int rank) override {
+        shaders_.Ahead(std::move(hlsl), "main", vertex ? "vs_6_0" : "ps_6_0", rank);
+    }
     void Flush() override {
         Submit(true);
         DeliverReports();
@@ -726,6 +729,7 @@ private:
     VkPipeline EnsurePipeline(const PsoKey& k, bool wait);
     void PostPipeline(const PsoKey& k, uint64_t hash);
     void TakeBuiltPipelines();
+    bool AwaitLink(uint64_t hash);
     VkPipeline CreatePipeline(const PsoKey& k);
     VkShaderModule EnsurePointShader(bool sprite);
     bool UploadConstants(const State& s, const DrawShaders& sh, const PsoKey& k, const DrawTextures& stages,
@@ -883,6 +887,8 @@ private:
     std::mutex built_lock_;
     std::vector<std::pair<uint64_t, VkPipeline>> built_;  // under built_lock_
     std::atomic<bool> built_ready_{false};
+    std::condition_variable built_wake_;
+    std::chrono::nanoseconds link_waited_{0};  // this frame
     bool unfinished_ = false;  // this frame skipped a draw
     std::chrono::steady_clock::time_point shown_t_{};  // the last frame shown
     std::unordered_map<uint64_t, VkPipeline> pass_pipelines_;  // null when a pass's shaders failed
@@ -2689,21 +2695,37 @@ VkPipeline VulkanBackend::EnsurePipeline(const PsoKey& k, bool wait) {
     if (it != pipelines_.end()) return it->second;
     if (app::Get().async_shaders && !wait && !cap_.file) {
         PostPipeline(k, h);
+        if (shaders_.Ready(k.vs) && shaders_.Ready(k.ps) && AwaitLink(h)) return pipelines_[h];
+        unfinished_ = true;
         return VK_NULL_HANDLE;
     }
-    PerfScope perf_compile{g_perf.compile};
+    PerfScope perf_compile{g_perf.compile, true};
     g_perf.psos++;
     return pipelines_[h] = CreatePipeline(k);
 }
 
+// the pipeline is in pipelines_, waited for with what the frame has left of kLinkWaitMax
+bool VulkanBackend::AwaitLink(uint64_t hash) {
+    auto start = std::chrono::steady_clock::now();
+    {
+        std::unique_lock lock(built_lock_);
+        built_wake_.wait_for(lock, kLinkWaitMax - link_waited_, [&] {
+            return std::any_of(built_.begin(), built_.end(), [&](auto& b) { return b.first == hash; });
+        });
+    }
+    link_waited_ = std::min<std::chrono::nanoseconds>(link_waited_ + (std::chrono::steady_clock::now() - start), kLinkWaitMax);
+    TakeBuiltPipelines();
+    return pipelines_.count(hash) != 0;
+}
+
 void VulkanBackend::PostPipeline(const PsoKey& k, uint64_t hash) {
-    unfinished_ = true;
     if (!building_.insert(hash).second) return;
     PostBuild([this, k, hash] {
         VkPipeline p = CreatePipeline(k);
         std::lock_guard lock(built_lock_);
         built_.emplace_back(hash, p);
         built_ready_ = true;
+        built_wake_.notify_all();
     });
 }
 
@@ -3689,6 +3711,7 @@ void VulkanBackend::Present(const Surface& front) {
     auto now = std::chrono::steady_clock::now();
     bool hold = unfinished_ && now - shown_t_ < kHoldMax;
     unfinished_ = false;
+    link_waited_ = {};
     g_perf.held += hold;
     auto perf_swap = PerfClock::now();
     bool show = !hold && !minimized_ && swapchain_ && Acquire(f.acquired, index);
@@ -3713,6 +3736,7 @@ void VulkanBackend::Present(const Surface& front) {
     ReleaseOldTextures();
     CountFps();
     if (diag::Perf()) LogPerf();
+    else if (!hold) LogStutter();
     ApplySettings();
     if (cache_unsaved_ && std::chrono::steady_clock::now() - cache_t_.load() > kCacheIdle) SavePipelineCache();
 }

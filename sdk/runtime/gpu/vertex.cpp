@@ -267,14 +267,17 @@ uint32_t StreamData(const State::Stream& st) {
 constexpr uint32_t kStrideAlign = 4;            // the input assembler reads strides in dwords
 constexpr uint32_t kElementOffsetEnd = 0x10000;  // the element offset is stored as uint16_t
 
+bool ElementReadable(const HostElement& he, uint32_t stride, uint32_t offset) {
+    return he.format && stride && stride % kStrideAlign == 0 && offset < kElementOffsetEnd &&
+           offset % std::min<uint32_t>(he.bytes, 4) == 0;
+}
+
 bool RawReadable(const State& s, const Inputs& inputs) {
     for (int k = 0; k < inputs.nregs; k++) {
         const auto& in = inputs.layout.inputs[size_t(inputs.regs[k])];
         HostElement he = HostFormat(in.type);
         uint32_t stride = StrideOf(s, inputs.layout, in);
-        bool readable = he.format && stride && stride % kStrideAlign == 0 && in.offset < kElementOffsetEnd &&
-                        in.offset % std::min<uint32_t>(he.bytes, 4) == 0;
-        if (!readable) {
+        if (!ElementReadable(he, stride, in.offset)) {
             LOG_FIRST(32, "vertex: converted on the CPU: v%d type %02X offset %u stride %u", inputs.regs[k], in.type,
                       in.offset, stride);
             return false;
@@ -463,6 +466,21 @@ void FvfInputs(uint32_t fvf, VertexShader& vs) {
     for (uint32_t i = 0; i < tex && i < 4; i++) add(int(9 + i), kTexType[(fvf >> (16 + i * 2)) & 3]);
     vs.stream_stride.fill(0);
     vs.stream_stride[0] = off;
+}
+
+void DeclaredInputs(const VertexShader& vs, uint16_t& regs, uint64_t& decode) {
+    regs = 0;
+    decode = 0;
+    bool raw = true;
+    for (int r = 0; r < 16; r++) {
+        const auto& in = vs.inputs[size_t(r)];
+        if (in.stream < 0 || !in.type || in.type == kTypeNone) continue;
+        HostElement he = HostFormat(in.type);
+        raw = raw && ElementReadable(he, vs.stream_stride[size_t(in.stream)], in.offset);
+        regs |= uint16_t(1u << r);
+        decode |= uint64_t(he.decode) << (r * 4);
+    }
+    if (!raw) decode = 0;  // converted on the CPU, to floats
 }
 
 bool Assemble(const State& s, uint32_t prim, uint32_t start, uint32_t count, const uint8_t* ip, Assembled& out) {

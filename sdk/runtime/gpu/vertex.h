@@ -56,6 +56,9 @@ struct Assembled {
 // the FVF bits translated to the register layout the XDK's declarations use
 void FvfInputs(uint32_t fvf, VertexShader& out);
 
+// Assembled's regs and decode for a draw with every stream of the declaration bound at the declaration's own stride
+void DeclaredInputs(const VertexShader& vs, uint16_t& regs, uint64_t& decode);
+
 // false when there is nothing to draw
 // indices: the title's 16 bit indices, null for an unindexed draw
 bool Assemble(const State& s, uint32_t prim, uint32_t start, uint32_t count, const uint8_t* indices, Assembled& out);

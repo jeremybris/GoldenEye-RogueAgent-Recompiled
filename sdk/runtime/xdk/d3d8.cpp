@@ -456,6 +456,8 @@ void SetFrameBuffers(const char* caller, uint32_t pp) {
 #endif
             kernel::Shutdown(1);
         }
+        for (auto& [handle, vs] : g_vs) gpu::BuildAhead(*g_backend, vs);
+        for (auto& [handle, ps] : g_ps) gpu::BuildAhead(*g_backend, ps);
     }
     g_state.viewport = {0, 0, w, h, 0.0f, 1.0f};
     SetDev(kDevRenderTarget, g_buffers[1]);
@@ -963,7 +965,14 @@ struct PerfFrame {
     }
     void Presented() { presented = Clock::now(); }
     ~PerfFrame() {
-        if (!diag::Perf()) return;
+        if (!diag::Perf()) {
+            if (last != Clock::time_point{}) {
+                uint32_t us = uint32_t(std::min(Ms(last, start), 1e6) * 1000);
+                if (us > gpu::g_title_longest_us) gpu::g_title_longest_us = us;
+            }
+            last = Clock::now();
+            return;
+        }
         auto end = Clock::now();
         if (Ms(last, end) > 20) {
             LOGR("late title frame: %.1f ms | title %.1f (%.0f%% on a processor) present %.1f cap %.1f", Ms(last, end),
@@ -1339,6 +1348,7 @@ HLE_STDCALL(D3DDevice_CreateVertexShader, 4) {
     W32(rec + kObjectInstructions3911, uint32_t(vs->program.size() / 4));
     vs->handle = rec | 1;
     g_vs[vs->handle] = vs;
+    if (g_backend) gpu::BuildAhead(*g_backend, vs);
     W32(out, vs->handle);
     LOG_FIRST(64, "d3d: vertex shader %08X, %zu decl tokens, %zu instructions, type %X", vs->handle, vs->decl.size(),
               vs->program.size() / 4, vs->program_type);
@@ -1637,6 +1647,7 @@ HLE_STDCALL(D3DDevice_CreatePixelShader, 2) {
     uint32_t rec = mem::AllocSystem(16, 16);
     ps->handle = rec;
     g_ps[rec] = ps;
+    if (g_backend) gpu::BuildAhead(*g_backend, ps);
     W32(a[1], rec);
     return 0;
 }
@@ -1673,24 +1684,8 @@ HLE_STDCALL(D3DDevice_SetPixelShader, 1) {
         return 0;
     }
     // the definition loads the combiner state like the XDK pushes it
-    const uint32_t* d = g_state.ps->def;
-    for (int i = 0; i < 8; i++) {
-        SetSimple(gpu::kMPsAlphaInputs + i * 4, d[0 + i]);
-        SetSimple(gpu::kMPsConstant0 + i * 4, d[10 + i]);
-        SetSimple(gpu::kMPsConstant1 + i * 4, d[18 + i]);
-        SetSimple(gpu::kMPsAlphaOutputs + i * 4, d[26 + i]);
-        SetSimple(gpu::kMPsRgbInputs + i * 4, d[34 + i]);
-        SetSimple(gpu::kMPsRgbOutputs + i * 4, d[45 + i]);
-    }
-    SetSimple(gpu::kMPsFinalAbcd, d[8]);
-    SetSimple(gpu::kMPsFinalEfgh, d[9]);
-    SetSimple(gpu::kMPsCompareMode, d[42]);
-    SetSimple(gpu::kMPsFinalConstant0, d[43]);
-    SetSimple(gpu::kMPsFinalConstant1, d[44]);
-    SetSimple(gpu::kMPsCombinerCount, d[53]);
-    SetSimple(gpu::kMPsDotMapping, d[55]);
-    SetSimple(gpu::kMPsInputTexture, d[56]);
-    SetComplex(gpu::kRsPsTextureModes, d[54]);
+    gpu::PixelRegisters(*g_state.ps, SetSimple);
+    SetComplex(gpu::kRsPsTextureModes, g_state.ps->def[gpu::kDefTextureModes]);
     return 0;
 }
 

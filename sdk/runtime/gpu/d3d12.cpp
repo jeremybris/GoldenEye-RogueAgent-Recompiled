@@ -270,6 +270,9 @@ public:
     void SyncLate(uint32_t data) override;
     bool DeliverLate(uint32_t data) override;
     void RecordLate(uint32_t data) override;
+    void BuildAhead(std::function<std::string()> hlsl, bool vertex, int rank) override {
+        shaders_.Ahead(std::move(hlsl), "main", vertex ? "vs_5_0" : "ps_5_0", rank);
+    }
     void Flush() override;
     void SetGamma(const uint8_t* ramp) override;
     void ClearReport() override { counted_.clear(); }
@@ -402,6 +405,7 @@ private:
     void PostPipeline(const PsoKey& k, uint64_t hash);
     void PostStoredPipelines();
     void TakeBuiltPipelines();
+    bool AwaitLink(uint64_t hash);
     ComPtr<ID3D12PipelineState> CreatePipeline(const PsoKey& k);
     void FillPipelineDesc(const PsoKey& k, ID3DBlob* vs, ID3DBlob* ps, D3D12_GRAPHICS_PIPELINE_STATE_DESC& d) const;
     void ExpandPoints(D3D12_GRAPHICS_PIPELINE_STATE_DESC& d, bool sprite);
@@ -570,6 +574,8 @@ private:
     std::mutex built_lock_;
     std::vector<std::pair<uint64_t, ComPtr<ID3D12PipelineState>>> built_;  // under built_lock_
     std::atomic<bool> built_ready_{false};
+    std::condition_variable built_wake_;
+    std::chrono::nanoseconds link_waited_{0};  // this frame
     bool unfinished_ = false;  // this frame skipped a draw
     std::chrono::steady_clock::time_point shown_t_{};  // the last frame shown
     std::unordered_map<uint64_t, uint32_t> samplers_;
@@ -1737,12 +1743,27 @@ ID3D12PipelineState* D3D12Backend::EnsurePipeline(const PsoKey& k, bool wait) {
     auto it = psos_.find(h);
     if (it != psos_.end()) return it->second.Get();
     if (app::Get().async_shaders && !wait && !cap_.file) {
-        unfinished_ = true;
         PostPipeline(k, h);
+        if (shaders_.Ready(k.vs) && shaders_.Ready(k.ps) && AwaitLink(h)) return psos_[h].Get();
+        unfinished_ = true;
         return nullptr;
     }
-    PerfScope perf_compile{g_perf.compile};
+    PerfScope perf_compile{g_perf.compile, true};
     return (psos_[h] = CreatePipeline(k)).Get();
+}
+
+// the pipeline is in psos_, waited for with what the frame has left of kLinkWaitMax
+bool D3D12Backend::AwaitLink(uint64_t hash) {
+    auto start = std::chrono::steady_clock::now();
+    {
+        std::unique_lock lock(built_lock_);
+        built_wake_.wait_for(lock, kLinkWaitMax - link_waited_, [&] {
+            return std::any_of(built_.begin(), built_.end(), [&](auto& b) { return b.first == hash; });
+        });
+    }
+    link_waited_ = std::min<std::chrono::nanoseconds>(link_waited_ + (std::chrono::steady_clock::now() - start), kLinkWaitMax);
+    TakeBuiltPipelines();
+    return psos_.count(hash) != 0;
 }
 
 void D3D12Backend::PostPipeline(const PsoKey& k, uint64_t hash) {
@@ -1752,6 +1773,7 @@ void D3D12Backend::PostPipeline(const PsoKey& k, uint64_t hash) {
         std::lock_guard lock(built_lock_);
         built_.emplace_back(hash, std::move(pso));
         built_ready_ = true;
+        built_wake_.notify_all();
     });
 }
 
@@ -3121,6 +3143,7 @@ void D3D12Backend::Present(const Surface& front) {
     auto now = std::chrono::steady_clock::now();
     bool hold = unfinished_ && now - shown_t_ < kHoldMax;
     unfinished_ = false;
+    link_waited_ = {};
     g_perf.held += hold;
     if (!hold) {
         PresentFrame(swap_.Get(), tearing_);
@@ -3135,6 +3158,7 @@ void D3D12Backend::Present(const Surface& front) {
     ResetFrame();
     CountFps();
     if (diag::Perf()) LogPerf();
+    else if (!hold) LogStutter();
     ApplySettings();
 }
 

@@ -694,6 +694,7 @@ PixelKey MakePixelKey(const State& s, const TexInfo tex[4]) {
             else if (m >= 1 && m <= 3) m = t.kind == kTexCube ? 3 : (t.kind == kTex3D || t.shadow) ? 2 : 1;
             else if (m == 0xD || m == 0xE) m = t.kind == kTexCube ? 0xE : 0xD;
             k.tex_modes |= m << (i * 5);
+            if (!m) k.tex[i] = {};  // bound but never read: the same shader without it
         }
         k.dot_mapping = reg(kMPsDotMapping);
         k.input_texture = reg(kMPsInputTexture);
