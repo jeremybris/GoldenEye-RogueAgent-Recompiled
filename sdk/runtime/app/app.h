@@ -72,9 +72,13 @@ float FrameAspect();
 std::filesystem::path ExeDir();
 // Launcher support (RecompLauncher). Without RECOMPLAUNCHER_DATA and the --game and --prepare arguments everything is
 // beside the exe, as ever.
-// where the game writes its settings, saves, logs and caches: the folder RECOMPLAUNCHER_DATA names, else the exe's
+// where the game writes its settings, saves, logs and caches: the folder RECOMPLAUNCHER_DATA names, else the exe's; in
+// an AppImage, which is read-only, ~/.local/share/<name>
 std::filesystem::path DataDir();
-bool Launched();                         // DataDir is a launcher's
+#ifndef _WIN32
+std::filesystem::path AppImage();        // the AppImage file this runs from, empty when it is a plain folder
+#endif
+bool Launched();                         // DataDir is a launcher's or an AppImage's, not the exe's folder
 std::filesystem::path BuildDir();        // <exe>.dll and its stamp: build in a launcher's data folder, else beside the exe
 std::filesystem::path ShaderCacheDir();  // cache\shaders in a launcher's data folder, else shadercache beside the exe
 // the value of "--name value" or "--name=value" on the command line, empty without; and whether --name is there

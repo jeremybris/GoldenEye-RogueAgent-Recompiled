@@ -357,12 +357,34 @@ std::filesystem::path ExeDir() {
 std::filesystem::path DataDir() {
     static const std::filesystem::path dir = [] {
         const char* p = std::getenv("RECOMPLAUNCHER_DATA");
-        if (!p || !*p) return ExeDir();
+        std::filesystem::path data = p ? p : "";
+        if (data.empty()) {
+            if (AppImage().empty()) return ExeDir();
+            // the mounted image is read-only: the desktop's place for a program's data
+            const char* share = std::getenv("XDG_DATA_HOME");
+            const char* home = std::getenv("HOME");
+            if (share && *share == '/') data = share;
+            else data = std::filesystem::path(home && *home ? home : "/tmp") / ".local" / "share";
+            data /= Utf8(kGame.name);
+        }
         std::error_code ec;
-        std::filesystem::create_directories(p, ec);
-        return std::filesystem::path(p);
+        std::filesystem::create_directories(data, ec);
+        return data;
     }();
     return dir;
+}
+
+std::filesystem::path AppImage() {
+    // both are the AppImage runtime's; a program started from some other AppImage inherits that one's
+    static const std::filesystem::path file = [] {
+        const char* image = std::getenv("APPIMAGE");
+        const char* mount = std::getenv("APPDIR");
+        std::error_code ec;
+        if (!image || !*image || !mount || !*mount || !std::filesystem::equivalent(mount, ExeDir(), ec))
+            return std::filesystem::path();
+        return std::filesystem::path(image);
+    }();
+    return file;
 }
 
 std::string Utf8(const std::wstring& text) {

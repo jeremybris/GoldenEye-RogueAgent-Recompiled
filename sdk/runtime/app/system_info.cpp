@@ -148,6 +148,8 @@ void LogSystem() {
 #else
     LOGR("%s (%s), %s", Utf8(kGame.title).c_str(), IMAGE_XBE, date);
     LOGR("Path: %s", ExeDir().c_str());
+    if (!AppImage().empty()) LOGR("AppImage: %s", AppImage().c_str());
+    if (Launched()) LOGR("Data: %s", DataDir().c_str());
     LOGR("OS: %s", OsVersion().c_str());
     LOGR("CPU: %s (%ld threads)", CpuName().c_str(), sysconf(_SC_NPROCESSORS_ONLN));
     // "MemTotal:  32780128 kB"

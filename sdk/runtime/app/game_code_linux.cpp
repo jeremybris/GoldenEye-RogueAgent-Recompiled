@@ -668,6 +668,10 @@ void Paint(const Window& w) {
         Line(w, l.start, "Start (A)", g_background, 0);
         Fill(w, l.exit, g_bar_empty);
         Line(w, l.exit, "Exit (B)", g_text, 0);
+        if (!AppImage().empty()) {  // read-only, there is nothing to delete
+            SDL_RenderPresent(w.renderer);
+            return;
+        }
         SDL_FRect box{l.delete_toggle.x, l.delete_toggle.y + (l.delete_toggle.h - kUnit) / 2, kUnit, kUnit};
         Fill(w, box, g_bar_empty);
         if (g_delete_compiler) Fill(w, {box.x + 2.5f, box.y + 2.5f, box.w - 5, box.h - 5}, g_bar_full);
@@ -858,7 +862,7 @@ bool BuildWithWindow(std::vector<Target>& targets) {
     }
     worker.join();
     bool ok = result == 1;
-    if (ok && g_delete_compiler) DeleteCompiler();
+    if (ok && g_delete_compiler && AppImage().empty()) DeleteCompiler();
     SDL_DestroyRenderer(w.renderer);
     SDL_DestroyWindow(w.window);
     SDL_EnableScreenSaver();

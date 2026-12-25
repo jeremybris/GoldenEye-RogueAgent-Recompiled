@@ -36,6 +36,12 @@ namespace fs = std::filesystem;
 fs::path FindAssets() {
     auto dir = ExeDir();
     std::error_code ec;
+#ifndef _WIN32
+    // nothing can be put into an AppImage: the folder beside it, or in the data folder
+    if (!AppImage().empty())
+        for (const fs::path& place : {AppImage().parent_path(), DataDir()})
+            if (fs::is_directory(place / IMAGE_ASSETS, ec)) return place / IMAGE_ASSETS;
+#endif
     for (int i = 0; i < 6; i++) {
         if (fs::is_directory(dir / IMAGE_ASSETS, ec)) return dir / IMAGE_ASSETS;
         if (!dir.has_parent_path() || dir.parent_path() == dir) break;
@@ -152,7 +158,10 @@ bool FindGame(GameFiles& game) {
 #ifdef _WIN32
         MessageBoxW(nullptr, kGame.missing, kGame.short_title, MB_ICONERROR);
 #else
-        MessageBox(Utf8(kGame.short_title), Utf8(kGame.missing), true);
+        std::string text = Utf8(kGame.missing);
+        if (!AppImage().empty())
+            text += "\n\nThe folder goes beside the AppImage: " + (AppImage().parent_path() / IMAGE_ASSETS).string();
+        MessageBox(Utf8(kGame.short_title), text, true);
 #endif
         return false;
     }
