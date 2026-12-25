@@ -9,6 +9,11 @@ Not affiliated with or endorsed by Electronic Arts, MGM, Danjaq or Microsoft.
 
 HOW TO START
 
+The AppImage: make it executable, put your disc image (.iso) into a folder named "assets" beside it,
+and start it. A disc image somewhere else:  ./GoldenEyeRA-*.AppImage --game "/path/GoldenEye.iso"
+
+The .tar.xz archive, the same files as a plain folder:
+
 1. Extract the whole archive into a folder you can write to:  tar -xf GoldenEyeRA-*-Linux-x64.tar.xz
 2. Copy your disc image (.iso) into the "assets" folder.
 3. Start GoldenEyeRA (from a terminal: ./GoldenEyeRA).
@@ -40,13 +45,15 @@ The keyboard and mouse controls are listed in README.md on the project's page.
 
 WHERE THINGS ARE
 
+Beside the program; for the AppImage in ~/.local/share/GoldenEyeRA (or $XDG_DATA_HOME/GoldenEyeRA):
+
   hdd/E/UDATA/4541005d/ .. your saves
   settings.toml .......... your settings
   logs/goldeneye.log ..... the log of the last run
-  shadercache/ ........... compiled shaders (safe to delete)
-  GoldenEyeRA.so ......... the game's code, translated on your PC at the first start
+  shadercache/ ........... compiled shaders (safe to delete); the AppImage's are in cache/shaders
+  GoldenEyeRA.so ......... the game's code, translated on your PC at the first start; the AppImage's is in build/
 
-Keep GoldenEyeRA, libdxcompiler.so and the compiler and assets folders together.
+In the plain folder, keep GoldenEyeRA, libdxcompiler.so and the compiler and assets folders together.
 Saves are the same files as the Windows build's: copy "hdd" across to carry on.
 Under RecompLauncher (recomplauncher.com) these are in the "recompdata" folder instead, and the
 launcher asks for your disc image, so nothing goes in "assets".
@@ -67,5 +74,6 @@ CREDITS AND LICENCES
 Built on Xbox XBE Recomp by TGP482 (MIT): https://github.com/TGP482/XboxXBE-Recomp
 The libraries built into the program are listed in compiler/THIRD_PARTY.txt. When the compiler
 folder holds Clang and LLD, they are from the LLVM project (compiler/llvm/LLVM-LICENSE.txt).
-libdxcompiler.so is Microsoft's DirectX Shader Compiler. This port's own code is MIT licensed
+libdxcompiler.so is Microsoft's DirectX Shader Compiler. The AppImage starts with the AppImage
+project's runtime (MIT): https://github.com/AppImage/type2-runtime This port's own code is MIT licensed
 (LICENSE.txt). The game belongs to its owners.

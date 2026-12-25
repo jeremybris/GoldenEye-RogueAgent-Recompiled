@@ -23,7 +23,11 @@ To use a disc image or a folder of extracted files where it is, instead of the `
 
 ### Linux
 
-Download `GoldenEyeRA-<version>-Linux-x64.tar.xz` instead, extract it, put your disc image in `assets` and run `./GoldenEyeRA`. The first start compiles the game's code with the compiler in the archive. Settings and saves are the same files as on Windows, so copy `hdd` across to carry on. It is a native build: SDL3 for the window, input and sound, and Vulkan for the picture.
+Download `GoldenEyeRA-<version>-Linux-x64.AppImage` instead. Make it executable, put your disc image in a folder named `assets` beside it and run it. Settings, saves, logs and the compiled code go into `~/.local/share/GoldenEyeRA` (or `$XDG_DATA_HOME/GoldenEyeRA`).
+
+`GoldenEyeRA-<version>-Linux-x64.tar.xz` holds the same files as a plain folder, for a system that cannot run AppImages or to keep everything in one place: extract it, put your disc image in its `assets` folder and run `./GoldenEyeRA`.
+
+The first start compiles the game's code with the compiler in the download. Settings and saves are the same files as on Windows, so copy `hdd` across to carry on. It is a native build: SDL3 for the window, input and sound, and Vulkan for the picture.
 
 The Linux build is new and has only been run on a software Vulkan driver under X11. A real graphics card, a real controller, Wayland, HDR, several monitors and system link are untested there.
 
@@ -129,13 +133,13 @@ Run `release.bat v0.1.0` with the release's version (needs [7-Zip](https://www.7
 2. Run `GE_ISO="<your image>.iso" tools/build.sh`. It takes `default.xbe` from your disc image and writes `GoldenEyeRA`, `libdxcompiler.so` and `compiler` to `out/build/linux-release`.
 3. Start `out/build/linux-release/GoldenEyeRA --game "<your image>.iso"`. The first start compiles the game's code.
 
-`tools/package-linux.sh v0.1.3 --llvm /usr/lib/llvm-15` packs a release with that Clang and LLD in it. A build runs on systems with the glibc of the one it was built on or newer, so releases are built on Ubuntu 22.04.
+`tools/package-linux.sh v0.1.4 --llvm /usr/lib/llvm-15` packs a release with that Clang and LLD in it. A build runs on systems with the glibc of the one it was built on or newer, so releases are built on Ubuntu 22.04. `tools/package-appimage.sh GoldenEyeRA-v0.1.4-Linux-x64.tar.xz` then makes the AppImage of it (needs `squashfs-tools`).
 
 ## Status
 
 Checked with scripted input on Direct3D 12: all 19 campaign levels and 32 multiplayer maps start and draw, new profile to first mission, saving and loading a profile, pausing, one-minute fights at 60 fps. Direct3D 11 and Vulkan: one level each. Quit Game from the main menu, with and without a level played first. Recomp Settings from both menus, with resolution and widescreen changed in a level. Cheats: hits, own grenades, a shotgun and grenades in two levels, switched on in the menu during a level, and no effect in a multiplayer map. Falls and pits with Invincibility are not checked yet. Every row of Recomp Settings, Apply and Defaults with a stand-in Xbox controller, D-pad and stick. Frame times in borderless: no late frame during play in a level whose shaders are in the cache, short stalls the first time an effect is drawn. With the arguments and folder RecompLauncher gives it: compiling, cut short and carried on, an update in place, a new profile saved and loaded, Quit Game, and the main menu from extracted files.
 
-On Linux, with a software Vulkan driver under X11 and keyboard and mouse: the first start's compiling, the menus, a new profile to the first mission, three other missions for a short while, saving and loading a profile, Recomp Settings with F10, borderless and windowed, sound reaching the output, and Quit Game. A virtual Xbox controller played in a mission and changed Recomp Settings.
+On Linux, with a software Vulkan driver under X11 and keyboard and mouse: the first start's compiling, the menus, a new profile to the first mission, three other missions for a short while, saving and loading a profile, Recomp Settings with F10, borderless and windowed, sound reaching the output, and Quit Game. A virtual Xbox controller played in a mission and changed Recomp Settings. With the arguments and folder RecompLauncher gives it: a wrong copy refused, compiling, cut short and started again, every setting read from its file, and a start as far as the movie that plays when the title screen is left alone. The AppImage, run as it is and unpacked the way RecompLauncher does it: the first start or setup step, then the title screen.
 
 Not checked yet: a full playthrough, moving from one mission to the next, split screen, system link, a real controller, Recomp Settings with the game as extracted files instead of a disc image, a full 7.3 GB disc dump, RecompLauncher itself, and Linux with a real graphics card, a controller or Wayland. Xbox Live does not work.
 

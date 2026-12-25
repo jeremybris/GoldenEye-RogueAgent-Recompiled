@@ -3,6 +3,7 @@
 /build/
 *.zip
 *.tar.xz
+*.AppImage
 *.pdb
 *.exe
 *.obj

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=GoldenEye: Rogue Agent
+Comment=Unofficial native port of the Xbox game; needs your own copy
+Exec=GoldenEyeRA
+Icon=goldeneye-ra
+Categories=Game;
+Terminal=false
