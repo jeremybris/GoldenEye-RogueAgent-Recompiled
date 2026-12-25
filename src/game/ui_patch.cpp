@@ -1,5 +1,5 @@
-// Buttons added to the game's own menus: "Recomp Settings" to the pause menu's Options page and to Profile Options, "Quit
-// Game" to the main menu. The pages are EA Apt movies (Flash, compiled) in .big archives on the disc. The archive is changed in memory as the
+// Buttons added to the game's own menus: "Recomp Settings" and "Cheat Codes" to the pause menu's Options page and to
+// Profile Options, "Quit Game" to the main menu. The pages are EA Apt movies (Flash, compiled) in .big archives on the disc. The archive is changed in memory as the
 // game opens it: the new button, its scripts and its strings go behind the movie's own data, which the loader reaches by
 // offset alone. The disc image is never written.
 #include <cstdint>
@@ -46,25 +46,36 @@ enum Op : uint8_t {
 
 enum Neighbour { kLeft, kRight, kUp, kDown, kNeighbours };
 
-struct Page {
-    const char* movie;    // archive without .big
-    const char* model;    // the button the new one is a copy of
-    const char* above;    // its neighbours, in the ring the cursor walks
-    const char* below;
-    float y;
-    float below_y;        // where the one below moves to, 0 to leave it
-    const char* handler;  // the page's script for keys on a plain button
+struct Button {
     const char* label;
     const char* command;  // the FSCommand a press sends
+    float y;
+};
+struct Shift {  // what stands between two heights moves
+    float from, to, by;
+};
+struct Page {
+    const char* movie;    // archive without .big
+    const char* model;    // the button the new ones are copies of
+    const char* above;    // its neighbours, in the ring the cursor walks
+    const char* below;
+    float below_y;        // where the one below moves to, 0 to leave it
+    const char* handler;  // the page's script for keys on a plain button
+    std::vector<Button> buttons;  // from the top
+    std::vector<Shift> shifts;    // to make room
 };
 const Page kPages[] = {
-    {"pgPsOpt", "button7", "button6", "button7", 368.5f, 392.5f, "_global.safeButtonHandleKey", "Recomp Settings", kRecompCommand},
-    {"pgProOp", "button6", "button6", "button1", 332.4f, 0.0f, "_global.buttonHandleKey", "Recomp Settings", kRecompCommand},
-    {"pgMnMnu", "button6", "button6", "button1", 356.3f, 0.0f, "_global.buttonHandleKey", "Quit Game", kQuitCommand},
+    {"pgPsOpt", "button7", "button6", "button7", 399.0f, "_global.safeButtonHandleKey",
+     {{"Recomp Settings", kRecompCommand, 351.0f}, {"Cheat Codes", kCheatCommand, 375.0f}},
+     {{280.0f, 312.0f, -9.0f}, {320.0f, 350.0f, -15.0f}}},  // the two sensitivities, which stand apart from the other rows
+    {"pgProOp", "button6", "button6", "button1", 0.0f, "_global.buttonHandleKey",
+     {{"Recomp Settings", kRecompCommand, 332.4f}, {"Cheat Codes", kCheatCommand, 360.6f}}},
+    {"pgMnMnu", "button6", "button6", "button1", 0.0f, "_global.buttonHandleKey", {{"Quit Game", kQuitCommand, 356.3f}}},
 };
-const char* const kButton = "buttonRecomp";
 const char* const kPress = "pressRecomp";
-constexpr uint32_t kNewDepth = 200;  // above every depth the pages use
+constexpr uint32_t kNewDepth = 200;  // the first one's, above every depth the pages use
+
+std::string Name(size_t button) { return "buttonRecomp" + std::to_string(button); }
 
 class Movie {
 public:
@@ -77,24 +88,34 @@ public:
         const uint32_t below = FindIn(frame, page.below);
         if (!model || !above || !below) return false;
 
-        // the neighbours' links to the new button, set after their own load scripts
-        AddLoadEvent(above, LinkScript(kDown));
-        AddLoadEvent(below, LinkScript(kUp));
+        for (uint32_t i = 0; i < Get(frame); i++) {
+            const uint32_t item = Get(Get(frame + 4) + 4 * i);
+            if (Get(item) != kPlaceObject || size_t(item) + kPlaceSize > d.size() || !(Get(item + kFlags) & 4)) continue;
+            const float y = GetFloat(item + kY);
+            for (const Shift& shift : page.shifts)
+                if (y > shift.from && y < shift.to) PutFloat(item + kY, y + shift.by);
+        }
 
-        const uint32_t name = String(kButton);
-        const uint32_t script = ButtonScript(page);
-        Align();
-        const uint32_t place = Copy(model, page.y);
-        Put(place + kName, name);
-        const uint32_t events = Size();
-        Word(1);
-        Word(events + 8);
-        Word(kLoadEvent);
-        Word(0);
-        Word(script);
-        Put(place + kEvents, events);
+        // the neighbours' links to the new buttons, set after their own load scripts
+        const size_t last = page.buttons.size() - 1;
+        AddLoadEvent(above, LinkScript(kDown, Name(0)));
+        AddLoadEvent(below, LinkScript(kUp, Name(last)));
 
-        Append(frame, place);
+        for (size_t b = 0; b <= last; b++) {
+            const uint32_t name = String(Name(b).c_str());
+            const uint32_t script = ButtonScript(page, b);
+            Align();
+            const uint32_t place = Copy(model, page, b);
+            Put(place + kName, name);
+            const uint32_t events = Size();
+            Word(1);
+            Word(events + 8);
+            Word(kLoadEvent);
+            Word(0);
+            Word(script);
+            Put(place + kEvents, events);
+            Append(frame, place);
+        }
 
         // the later frames fade the model in and out by changing it, and place it again as they do
         const uint32_t depth = Get(model + kDepth), below_depth = Get(below + kDepth);
@@ -106,7 +127,7 @@ public:
                 const uint32_t item = Get(items + 4 * i);
                 if (Get(item) != kPlaceObject || size_t(item) + kPlaceSize > d.size() || !(Get(item + kFlags) & 1)) continue;
                 const uint32_t of = Get(item + kDepth);
-                if (of == depth) Append(at, Copy(item, page.y));
+                for (size_t b = 0; of == depth && b <= last; b++) Append(at, Copy(item, page, b));
                 if (of == below_depth && page.below_y != 0.0f && Get(item + kFlags) & 4) PutFloat(item + kY, page.below_y);
             }
         }
@@ -123,6 +144,11 @@ private:
         return v;
     }
     void Put(uint32_t at, uint32_t v) { std::memcpy(&d[at], &v, 4); }
+    float GetFloat(uint32_t at) const {
+        float v;
+        std::memcpy(&v, &d[at], 4);
+        return v;
+    }
     void PutFloat(uint32_t at, float v) { std::memcpy(&d[at], &v, 4); }
     void Byte(uint8_t v) { d.push_back(v); }
     void Word(uint32_t v) {
@@ -144,14 +170,14 @@ private:
         return at && at + n <= d.size() && !std::memcmp(&d[at], name, n);
     }
 
-    // an item of the model's as the new button's
-    uint32_t Copy(uint32_t item, float y) {
+    // an item of the model's as a new button's
+    uint32_t Copy(uint32_t item, const Page& page, size_t button) {
         Align();
         const uint32_t at = Size();
         d.resize(d.size() + kPlaceSize);
         std::memcpy(&d[at], &d[item], kPlaceSize);
-        Put(at + kDepth, kNewDepth);
-        if (Get(at + kFlags) & 4) PutFloat(at + kY, y);
+        Put(at + kDepth, kNewDepth + uint32_t(button));
+        if (Get(at + kFlags) & 4) PutFloat(at + kY, page.buttons[button].y);
         return at;
     }
 
@@ -206,9 +232,9 @@ private:
         Word(a);
     }
 
-    // neighbor[side] = "buttonRecomp"
-    uint32_t LinkScript(int side) {
-        const uint32_t neighbor = String("neighbor"), button = String(kButton);
+    // neighbor[side] = name
+    uint32_t LinkScript(int side, const std::string& name) {
+        const uint32_t neighbor = String("neighbor"), button = String(name.c_str());
         const uint32_t at = Size();
         Code(kPushString, neighbor);
         Byte(kGetVar);
@@ -222,9 +248,12 @@ private:
     }
 
     // the variables every button of these pages sets on load, and the function its press runs
-    uint32_t ButtonScript(const Page& page) {
+    uint32_t ButtonScript(const Page& page, size_t button) {
+        const Button& own = page.buttons[button];
+        const std::string up = button ? Name(button - 1) : page.above;
+        const std::string down = button + 1 < page.buttons.size() ? Name(button + 1) : page.below;
         const std::pair<uint32_t, uint32_t> texts[] = {
-            {String("label"), String(page.label)},
+            {String("label"), String(own.label)},
             {String("strKeyHandler"), String(page.handler)},
             {String("strConfirm"), String(kPress)},
             {String("strChild"), String("null")},
@@ -232,8 +261,8 @@ private:
         };
         const uint32_t parameter = String("parameter"), neighbor = String("neighbor"), group = String("group");
         const uint32_t animate = String("confirmAnim"), press = String(kPress), empty = String("");
-        const uint32_t command = String((std::string("FSCommand:") + page.command).c_str());
-        const uint32_t sides[kNeighbours] = {0, 0, String(page.above), String(page.below)};
+        const uint32_t command = String((std::string("FSCommand:") + own.command).c_str());
+        const uint32_t sides[kNeighbours] = {0, 0, String(up.c_str()), String(down.c_str())};
 
         const uint32_t at = Size();
         for (const auto& [name, value] : texts) {
@@ -323,7 +352,7 @@ bool Patch(const Page& page, std::vector<uint8_t>& big) {
 template <int kPage>
 bool PatchPage(std::vector<uint8_t>& big) {
     if (Patch(kPages[kPage], big)) return true;
-    LOGW("%s.big is not the page known here: no %s on it", kPages[kPage].movie, kPages[kPage].label);
+    LOGW("%s.big is not the page known here: no %s on it", kPages[kPage].movie, kPages[kPage].buttons[0].label);
     return false;
 }
 

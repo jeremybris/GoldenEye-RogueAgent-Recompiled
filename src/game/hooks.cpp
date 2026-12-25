@@ -77,6 +77,7 @@ X86_FUNC(sub_00160F30) {
     auto f = [&](int i) { float v; std::memcpy(&v, base + ctx.esp + 4 + 4 * i, 4); return v; };
     float dx, dy;
     CheatsLook(ctx);
+    CheatCodesLook(ctx);
     GunRumbleLook(ctx);
     mouse::Looked();
     mouse::Take(dx, dy);
@@ -118,8 +119,8 @@ X86_FUNC(sub_00160DC0) {
 }
 
 // ---- Settings in the menus, widescreen -------------------------------------------------------------------------------
-// 0x1CFA00 (this = UI manager; command, arguments; ret 8) runs the FSCommands of the menus' scripts. recompMenu and
-// recompQuit come from the buttons ui_patch.cpp adds. The game's widescreen flag, a byte of its main object that everything it draws reads each
+// 0x1CFA00 (this = UI manager; command, arguments; ret 8) runs the FSCommands of the menus' scripts. recompMenu,
+// recompCheats and recompQuit come from the buttons ui_patch.cpp adds. The game's widescreen flag, a byte of its main object that everything it draws reads each
 // frame, follows the port's WIDESCREEN row. The A/V Options page sets it too, from a row the Xbox release does not show.
 constexpr uint32_t kMainObject = 0x487B68;
 constexpr uint32_t kGameWidescreen = 0x631B;
@@ -129,7 +130,13 @@ X86_FUNC(sub_001CFA00) {
     const char* command = reinterpret_cast<const char*>(base + kernel::R32(ctx.esp + 4));
     if (!std::strncmp(command, kRecompCommand, std::strlen(kRecompCommand))) {
         LOGR("Recomp Settings opened from the menu");
-        if (!app::panel::IsOpen()) app::panel::Toggle();
+        app::panel::Open();
+        kernel::Return(ctx, 1, 2);
+        return;
+    }
+    if (!std::strncmp(command, kCheatCommand, std::strlen(kCheatCommand))) {
+        LOGR("Cheat Codes opened from the menu");
+        app::panel::Open(kCheatTab);
         kernel::Return(ctx, 1, 2);
         return;
     }
@@ -143,6 +150,7 @@ X86_FUNC(sub_001CFA00) {
 }
 
 void WidescreenFrame() {  // game thread, as it reads the controllers
+    CheatCodesFrame();
     if (const uint32_t game = kernel::R32(kMainObject))
         *static_cast<uint8_t*>(kernel::HostPtr(game + kGameWidescreen)) = app::Widescreen();
 }

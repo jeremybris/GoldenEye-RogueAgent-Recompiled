@@ -40,9 +40,20 @@ static void GameRows() {
     FlagRow("INVERT MOUSE", mouse::invert_y);
     FlagRow("SKIP INTRO VIDEOS", g_ge_skip_intro);
     FlagRow("SKIP MISSION INTROS", g_ge_skip_mission_intros);
-    app::panel::Section("CHEATS (CAMPAIGN)");
+}
+
+static void CheatRows() {
+    app::panel::Section("THE GAME'S CHEAT CODES");
+    for (CheatCode& code : g_cheat_codes) FlagRow(code.label, code.on);
+    app::panel::Section("MORE CHEATS (CAMPAIGN)");
     FlagRow("INVINCIBILITY", g_ge_invincible);
     FlagRow("UNLIMITED AMMO", g_ge_unlimited_ammo);
+}
+
+static void RestoreCheatRows() {
+    for (CheatCode& code : g_cheat_codes) code.on = false;
+    g_ge_invincible = g_ge_unlimited_ammo = false;
+    app::Save();
 }
 
 static void RestoreGameRows() {
@@ -50,7 +61,6 @@ static void RestoreGameRows() {
     mouse::invert_y = false;
     g_ge_skip_intro = true;
     g_ge_skip_mission_intros = false;
-    g_ge_invincible = g_ge_unlimited_ammo = false;
 }
 
 // the panel's text in the menus' own typeface, read from the player's disc
@@ -82,6 +92,7 @@ static void Init() {
     });
     app::panel::AddRows({"RESOLUTION", DisplayRows, [] { app::g_widescreen = 0; }});
     app::panel::AddRows({"AUDIO MODE", GameRows, RestoreGameRows});
+    app::panel::AddTab({kCheatTab, CheatRows, RestoreCheatRows});
     InstallUiPatches();
 }
 
@@ -99,6 +110,13 @@ const app::GameInfo app::kGame = {
                 {"skip_mission_intros", &g_ge_skip_mission_intros, nullptr},
                 {"cheat_invincible", &g_ge_invincible, nullptr},
                 {"cheat_unlimited_ammo", &g_ge_unlimited_ammo, nullptr},
+                {g_cheat_codes[kFullHealth].setting, &g_cheat_codes[kFullHealth].on, nullptr},
+                {g_cheat_codes[kPaintball].setting, &g_cheat_codes[kPaintball].on, nullptr},
+                {g_cheat_codes[kGoldeneye].setting, &g_cheat_codes[kGoldeneye].on, nullptr},
+                {g_cheat_codes[kEyePowers].setting, &g_cheat_codes[kEyePowers].on, nullptr},
+                {g_cheat_codes[kAllLevels].setting, &g_cheat_codes[kAllLevels].on, nullptr},
+                {g_cheat_codes[kAllSkins].setting, &g_cheat_codes[kAllSkins].on, nullptr},
+                {g_cheat_codes[kOneLife].setting, &g_cheat_codes[kOneLife].on, nullptr},
                 {"widescreen", nullptr, &app::g_widescreen},
                 {"mouse_sensitivity", nullptr, &mouse::sensitivity},
                 {"mouse_invert_y", &mouse::invert_y, nullptr}},

@@ -1,4 +1,4 @@
-// Cheats of the settings page: invincibility and unlimited ammo, for the player and in the campaign alone.
+// The port's own cheats: invincibility and unlimited ammo, for the player and in the campaign alone.
 //
 // The game has switches of its own for both (0x4814B4 and 0x4814B5, and flag 0x40 of the player), but its scripts and its
 // profile change them too, so they are left as they are and the cheats act where health and ammo are taken.
@@ -25,14 +25,14 @@ constexpr uint32_t kGameMode = 0x23C;     // 4 = multiplayer
 constexpr uint32_t kPlayerFlags = 0x240;
 constexpr uint32_t kFlagInvincible = 0x40;  // the damage code leaves health alone, and the knock of explosions out
 
-static bool Campaign() {
+bool CheatsCampaign() {
     const uint32_t session = R32(kSession);
     if (!session || R32(session) == 2 || R32(session) == 3) return false;
     const uint32_t game = R32(session + kSessionGame);
     return game && R32(game + kGameMode) != 4;
 }
-static bool Invincible() { return g_ge_invincible && Campaign(); }
-static bool UnlimitedAmmo() { return g_ge_unlimited_ammo && Campaign(); }
+static bool Invincible() { return g_ge_invincible && CheatsCampaign(); }
+static bool UnlimitedAmmo() { return g_ge_unlimited_ammo && CheatsCampaign(); }
 static float Arg(const X86Context& ctx, int i) { return std::bit_cast<float>(R32(ctx.esp + 4 + 4 * i)); }
 
 static const bool g_trace = std::getenv("GE_TRACE_CHEATS") != nullptr;  // for testing

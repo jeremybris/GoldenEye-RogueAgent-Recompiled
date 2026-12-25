@@ -463,7 +463,6 @@ void DrawRow(const Row& r) {
     bool dimmed = greyed && !t_reading;
     if (dimmed) ImGui::BeginDisabled();
     int step = OptionRow(r.label, value.c_str());
-    if (!t_reading && r.id == RowId::Monitor && g_opened.exchange(false)) ImGui::SetKeyboardFocusHere(-1);
     if (dimmed) ImGui::EndDisabled();
     if (step && !greyed) ChangeRow(r.id, step);
 }
@@ -496,6 +495,7 @@ bool WentAround(int step) {
 // Pages, the settings first and then the game's tabs
 
 int g_page = 0;
+std::atomic<int> g_open_page{-1};  // asked for by Open, from the game's thread
 
 int PageCount() { return int(g_tabs.size()) + 1; }
 
@@ -506,6 +506,10 @@ void DrawTabs() {
     int count = PageCount();
     int step = ImGui::IsKeyPressed(ImGuiKey_GamepadR1, false) - ImGui::IsKeyPressed(ImGuiKey_GamepadL1, false);
     if (step) g_page = Wrap(g_page, step, count);
+    if (int asked = g_open_page.exchange(-1); asked >= 0) {
+        step = 1;  // selects the tab below
+        g_page = Wrap(asked, 0, count);
+    }
     ImGui::PushStyleColor(ImGuiCol_Tab, g_colors.tab);
     ImGui::PushStyleColor(ImGuiCol_TabHovered, g_colors.tab_hovered);
     ImGui::PushStyleColor(ImGuiCol_TabSelected, g_colors.selected);
@@ -597,6 +601,7 @@ void DrawPanel() {
         float footer = ImGui::GetFrameHeightWithSpacing() + em;
         ImGui::BeginChild("##rows", ImVec2(0, -footer), ImGuiChildFlags_NavFlattened);
         g_hint = g_display_held ? "X or Apply: use the new display" : "Left / Right or A: change    B: back";
+        if (g_opened.exchange(false)) ImGui::SetKeyboardFocusHere();  // the first row
         if (const Tab* tab = GameTab()) tab->draw();
         else DrawRows();
         ImGui::EndChild();
@@ -715,6 +720,14 @@ void Toggle() {
     g_opened = !IsOpen();
     g_open.store(!IsOpen(), std::memory_order_relaxed);
     g_display_held = false;
+}
+
+void Open(const char* tab) {
+    int page = 0;
+    for (size_t i = 0; tab && i < g_tabs.size(); i++)
+        if (std::string_view(g_tabs[i].title) == tab) page = int(i) + 1;
+    g_open_page = page;
+    if (!IsOpen()) Toggle();
 }
 
 void Draw(double) {

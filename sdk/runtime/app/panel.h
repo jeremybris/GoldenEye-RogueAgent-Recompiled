@@ -22,6 +22,7 @@ bool Steer(int port, const input::Pad& pad);
 
 bool IsOpen();
 void Toggle();
+void Open(const char* tab = nullptr);  // on that tab, or on the settings page
 
 // the Xbox logo's black, green, lime and teal
 struct Colors {

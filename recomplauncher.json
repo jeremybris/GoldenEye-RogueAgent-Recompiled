@@ -221,6 +221,62 @@
       "defaults": {"mouse_invert_y": "false"}
     },
     {
+      "id": "cheat_code_full_health",
+      "label": "Full health and armor",
+      "group": "Cheat codes",
+      "help": "Fills both up again after every hit. Campaign only.",
+      "choices": [{"label": "On", "set": {"cheat_code_full_health": "true"}}, {"label": "Off", "set": {"cheat_code_full_health": "false"}}],
+      "defaults": {"cheat_code_full_health": "false"}
+    },
+    {
+      "id": "cheat_code_goldeneye",
+      "label": "Full GoldenEye energy",
+      "group": "Cheat codes",
+      "help": "The eye's energy stays full. Campaign only.",
+      "choices": [{"label": "On", "set": {"cheat_code_goldeneye": "true"}}, {"label": "Off", "set": {"cheat_code_goldeneye": "false"}}],
+      "defaults": {"cheat_code_goldeneye": "false"}
+    },
+    {
+      "id": "cheat_code_eye_powers",
+      "label": "All eye powers",
+      "group": "Cheat codes",
+      "help": "All four powers in every mission. Campaign only.",
+      "choices": [{"label": "On", "set": {"cheat_code_eye_powers": "true"}}, {"label": "Off", "set": {"cheat_code_eye_powers": "false"}}],
+      "defaults": {"cheat_code_eye_powers": "false"}
+    },
+    {
+      "id": "cheat_code_paintball",
+      "label": "Paintball mode",
+      "group": "Cheat codes",
+      "help": "Shots leave paint instead of bullet marks. Multiplayer only.",
+      "choices": [{"label": "On", "set": {"cheat_code_paintball": "true"}}, {"label": "Off", "set": {"cheat_code_paintball": "false"}}],
+      "defaults": {"cheat_code_paintball": "false"}
+    },
+    {
+      "id": "cheat_code_all_levels",
+      "label": "All levels and multiplayer extras",
+      "group": "Cheat codes",
+      "help": "Every mission, multiplayer map and power-up can be chosen. The progress in your profile stays as it is.",
+      "choices": [{"label": "On", "set": {"cheat_code_all_levels": "true"}}, {"label": "Off", "set": {"cheat_code_all_levels": "false"}}],
+      "defaults": {"cheat_code_all_levels": "false"}
+    },
+    {
+      "id": "cheat_code_all_skins",
+      "label": "All multiplayer skins",
+      "group": "Cheat codes",
+      "help": "Every multiplayer character can be chosen.",
+      "choices": [{"label": "On", "set": {"cheat_code_all_skins": "true"}}, {"label": "Off", "set": {"cheat_code_all_skins": "false"}}],
+      "defaults": {"cheat_code_all_skins": "false"}
+    },
+    {
+      "id": "cheat_code_one_life",
+      "label": "One Life Mode",
+      "group": "Cheat codes",
+      "help": "Adds that difficulty to the campaign's list.",
+      "choices": [{"label": "On", "set": {"cheat_code_one_life": "true"}}, {"label": "Off", "set": {"cheat_code_one_life": "false"}}],
+      "defaults": {"cheat_code_one_life": "false"}
+    },
+    {
       "id": "cheat_invincible",
       "label": "Invincibility",
       "group": "Cheats (campaign)",
