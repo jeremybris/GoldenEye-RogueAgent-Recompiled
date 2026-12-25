@@ -28,6 +28,7 @@
 #include "common/mouse.h"
 #include "core/input.h"
 #include "core/log.h"
+#include "game/skip.h"
 
 void WidescreenFrame();  // src/game/hooks.cpp
 #ifndef _WIN32
@@ -118,7 +119,7 @@ int16_t Axis(int dir, int16_t current) { return dir > 0 ? 32767 : dir < 0 ? -327
 
 }  // namespace
 
-void GePadInput(int port, input::Pad& p) {
+static void ReadPad(int port, input::Pad& p) {
     if (port == 0) WidescreenFrame();
     if (port != 0) {
         if (app::panel::Steer(port, p)) p = input::Pad{.connected = p.connected};
@@ -192,4 +193,9 @@ void GePadInput(int port, input::Pad& p) {
     p.lx = Axis(dir[3] - dir[2], p.lx);
     p.ry = Axis(dir[4] - dir[5], p.ry);
     p.rx = Axis(dir[7] - dir[6], p.rx);
+}
+
+void GePadInput(int port, input::Pad& p) {
+    ReadPad(port, p);
+    SkipPad(port, p);
 }

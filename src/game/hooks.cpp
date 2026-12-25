@@ -9,6 +9,7 @@
 #include "core/host_file.h"
 #include "core/log.h"
 #include "game/cheats.h"
+#include "game/rumble.h"
 #include "game/ui_patch.h"
 #include "kernel/kernel.h"
 #include "kernel/memory.h"
@@ -76,6 +77,7 @@ X86_FUNC(sub_00160F30) {
     auto f = [&](int i) { float v; std::memcpy(&v, base + ctx.esp + 4 + 4 * i, 4); return v; };
     float dx, dy;
     CheatsLook(ctx);
+    GunRumbleLook(ctx);
     mouse::Looked();
     mouse::Take(dx, dy);
     const uint32_t flags = kernel::R32(ctx.ecx + kViewFlags);
