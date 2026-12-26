@@ -92,14 +92,10 @@
       "id": "fps_cap",
       "label": "Max frame rate",
       "group": "Display",
-      "help": "The game has been checked at 60. Higher limits are not checked for game speed problems.",
+      "help": "The game's clock counts in 60ths of a second, so it cannot run faster than 60 without speeding up.",
       "choices": [
         {"label": "30", "set": {"fps_cap": "30"}},
-        {"label": "60", "set": {"fps_cap": "60"}},
-        {"label": "120", "set": {"fps_cap": "120"}},
-        {"label": "144", "set": {"fps_cap": "144"}},
-        {"label": "Monitor refresh rate", "set": {"fps_cap": "1"}},
-        {"label": "Unlimited", "set": {"fps_cap": "0"}}
+        {"label": "60", "set": {"fps_cap": "60"}}
       ],
       "defaults": {"fps_cap": "60"}
     },

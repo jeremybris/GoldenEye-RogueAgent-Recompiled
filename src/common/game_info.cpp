@@ -132,4 +132,5 @@ const app::GameInfo app::kGame = {
     .ui = app::panel::Draw,               // ImGui drawing each frame, the settings panel on F10
     .pad = GePadInput,                    // keyboard as port 0, scripted pad (pad_input.cpp)
     .rumble = nullptr,                    // changes a rumble before it is set
+    .max_fps = 60,                        // its clock counts 1/60 s and takes each frame for one at least
 };

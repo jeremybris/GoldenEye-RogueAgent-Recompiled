@@ -60,6 +60,10 @@ Settings& Get() {
     return s;
 }
 
+bool FpsCapAllowed(uint32_t cap) {
+    return !kGame.max_fps || (cap && cap != kFpsCapRefresh && cap <= kGame.max_fps);
+}
+
 void Load() {
     Settings& s = Get();
     toml::table t;
@@ -76,6 +80,7 @@ void Load() {
     s.height = t["height"].value_or(s.height);
     s.render_percent = t["render_percent"].value_or(s.render_percent);
     s.fps_cap = t["fps_cap"].value_or(s.fps_cap);
+    if (!FpsCapAllowed(s.fps_cap)) s.fps_cap = kGame.max_fps;
     s.colour_blind = std::min(t["colour_blind"].value_or(s.colour_blind), 3u);
     s.vsync = t["vsync"].value_or(s.vsync);
     s.hdr_output = t["hdr_output"].value_or(s.hdr_output);

@@ -295,7 +295,10 @@ void Step(RowId id, int step, Settings& s) {
             s.render_percent = uint32_t(StepRange(int(s.render_percent), kRenderMin, kRenderMax, kRenderStep, step));
             break;
         case RowId::ColourBlind: s.colour_blind = uint32_t(Wrap(int(s.colour_blind), step, 4)); break;
-        case RowId::MaxFps: StepTable(kFpsCaps, s.fps_cap, step); break;
+        case RowId::MaxFps:
+            do StepTable(kFpsCaps, s.fps_cap, step);
+            while (!FpsCapAllowed(s.fps_cap));
+            break;
         case RowId::Msaa: StepTable(kMsaaValues, s.msaa, step); break;
         case RowId::Aniso: StepTable(kAnisoValues, s.aniso, step); break;
         case RowId::Renderer: StepRenderer(s, step); break;
