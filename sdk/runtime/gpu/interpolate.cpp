@@ -34,6 +34,14 @@ uint32_t MacOperands(uint32_t op) {
     }
 }
 
+// the components an operand's swizzle reads, bits as in a write mask: x 8, y 4, z 2, w 1
+uint32_t Reads(const Fields& k, int operand) {
+    constexpr struct { int word, bit; } kLast[3] = {{1, 0}, {2, 17}, {2, 2}};  // the swizzle's w, the others above it
+    uint32_t mask = 0;
+    for (int i = 0; i < 4; i++) mask |= 8u >> k.f(kLast[operand].word, kLast[operand].bit + i * 2, 2);
+    return mask;
+}
+
 float Dot3(const std::array<float, 4>& a, const std::array<float, 4>& b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 
 bool Finite(const std::array<float, 4>& r) {
@@ -102,7 +110,9 @@ const Interpolator::Program* Interpolator::ProgramOf(const VertexShader& vs) {
         end += 4;
         if (vs.program[end - 1] & 1) break;  // last instruction
     }
-    uint32_t live = 1u << kPosition;
+    // by component: the lighting keeps its own values beside the position's in one register
+    std::array<uint32_t, 16> live{};
+    live[kPosition] = 0xF;
     bool a0 = false;
     for (size_t at = end; at >= 4; at -= 4) {
         Fields k{&vs.program[at - 4]};
@@ -113,12 +123,12 @@ const Interpolator::Program* Interpolator::ProgramOf(const VertexShader& vs) {
         const bool out_ilu = k.f(3, 2, 1) == 1;
         const bool mac_temp = mac && mac != kArl && mac_mask && !(ilu && r == 1);
         const bool ilu_temp = ilu && ilu_mask;
-        bool mac_used = (mac_temp && (live >> r & 1)) || (mac == kArl && a0);
-        bool ilu_used = ilu_temp && (live >> ilu_reg & 1);
-        if (to_position && (live >> kPosition & 1)) (out_ilu ? ilu_used : mac_used) = true;
-        if (mac_temp && mac_mask == 0xF) live &= ~(1u << r);
-        if (ilu_temp && ilu_mask == 0xF) live &= ~(1u << ilu_reg);
-        if (to_position && out_mask == 0xF) live &= ~(1u << kPosition);
+        bool mac_used = (mac_temp && (live[r] & mac_mask)) || (mac == kArl && a0);
+        bool ilu_used = ilu_temp && (live[ilu_reg] & ilu_mask);
+        if (to_position && (live[kPosition] & out_mask)) (out_ilu ? ilu_used : mac_used) = true;
+        if (mac_temp) live[r] &= ~mac_mask;
+        if (ilu_temp) live[ilu_reg] &= ~ilu_mask;
+        if (to_position) live[kPosition] &= ~out_mask;
         if (mac == kArl && mac_used) a0 = false;
         const uint32_t kind[3] = {k.f(2, 26, 2), k.f(2, 11, 2), k.f(3, 28, 2)};
         const uint32_t reg[3] = {k.f(2, 28, 4), k.f(2, 13, 4), k.f(2, 0, 2) << 2 | k.f(3, 30, 2)};
@@ -128,12 +138,13 @@ const Interpolator::Program* Interpolator::ProgramOf(const VertexShader& vs) {
         for (int i = 0; i < 3; i++) {
             if (!(read >> i & 1)) continue;
             const bool position = used >> i & 1;
-            if (kind[i] == kTemporary && position && reg[i] <= kPosition) live |= 1u << reg[i];
+            if (kind[i] == kTemporary && position && reg[i] <= kPosition) live[reg[i]] |= Reads(k, i);
             if (kind[i] != kConstant) continue;
             const uint32_t c = std::min(k.f(1, 13, 8), 191u);
             if (!k.f(3, 1, 1)) {
                 (position ? p->direct : p->other)[c] = true;
                 if (position && dots && i < 2) p->dotted[c] = true;
+                if (mac == kArl && i == 0) p->index[c] = true;
             } else if (position) {
                 p->palette = p->relative ? std::min(p->palette, c) : c;
                 p->relative = true;
@@ -331,6 +342,7 @@ void Interpolator::Blend(size_t n, float t, State& s) const {
     for (size_t r = 0; r < 192; r++) {
         const Register &a = from.vsc[r], &b = to.vsc[r];
         if (!std::memcmp(&a, &b, sizeof(a))) continue;
+        if (p.index[r]) continue;
         // the position's constants belong together; any other stands alone and may step
         const bool position = p.direct[r] || (p.relative && !p.other[r]);
         if ((!position && Steps(a, b)) || !Finite(a) || !Finite(b)) continue;

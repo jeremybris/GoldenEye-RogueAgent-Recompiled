@@ -38,6 +38,7 @@ private:
     struct Program {
         std::array<bool, 192> direct{};  // read by number, for the position
         std::array<bool, 192> other{};   // read by number, for anything else
+        std::array<bool, 192> index{};   // loaded into a0: numbers of registers, with nothing halfway
         bool relative = false;           // through a0 for the position: a bone palette
         uint32_t palette = 0;            // its first register
         std::array<bool, 192> dotted{};  // rows of a matrix
