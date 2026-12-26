@@ -2,6 +2,7 @@
 #include "app/panel.h"
 #include "common/mouse.h"
 #include "game/cheats.h"
+#include "game/crosshair.h"
 #include "game/ui_patch.h"
 #include "kernel/kernel.h"
 
@@ -38,6 +39,7 @@ static void GameRows() {
         app::Save();
     }
     FlagRow("INVERT MOUSE", mouse::invert_y);
+    FlagRow("CENTERED CROSSHAIR", g_ge_centered_crosshair);
     FlagRow("SKIP INTRO VIDEOS", g_ge_skip_intro);
     FlagRow("SKIP MISSION INTROS", g_ge_skip_mission_intros);
 }
@@ -58,7 +60,7 @@ static void RestoreCheatRows() {
 
 static void RestoreGameRows() {
     mouse::sensitivity = 100;
-    mouse::invert_y = false;
+    mouse::invert_y = g_ge_centered_crosshair = false;
     g_ge_skip_intro = true;
     g_ge_skip_mission_intros = false;
 }
@@ -108,6 +110,7 @@ const app::GameInfo app::kGame = {
     .images = {{"default.xbe", "GoldenEyeRA"}},  // each recompiled xbe and its exe, for title launches
     .options = {{"skip_intro", &g_ge_skip_intro, nullptr},  // game settings kept in the settings file
                 {"skip_mission_intros", &g_ge_skip_mission_intros, nullptr},
+                {"centered_crosshair", &g_ge_centered_crosshair, nullptr},
                 {"cheat_invincible", &g_ge_invincible, nullptr},
                 {"cheat_unlimited_ammo", &g_ge_unlimited_ammo, nullptr},
                 {g_cheat_codes[kFullHealth].setting, &g_cheat_codes[kFullHealth].on, nullptr},

@@ -168,6 +168,14 @@
       "defaults": {"custom_textures": "true"}
     },
     {
+      "id": "centered_crosshair",
+      "label": "Centered crosshair",
+      "group": "Game",
+      "help": "Puts the crosshair, and the view with it, in the middle of the screen. The original has both higher up.",
+      "choices": [{"label": "On", "set": {"centered_crosshair": "true"}}, {"label": "Off", "set": {"centered_crosshair": "false"}}],
+      "defaults": {"centered_crosshair": "false"}
+    },
+    {
       "id": "skip_intro",
       "label": "Skip intro videos",
       "group": "Game",

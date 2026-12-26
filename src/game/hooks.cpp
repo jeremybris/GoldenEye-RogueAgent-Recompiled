@@ -9,6 +9,7 @@
 #include "core/host_file.h"
 #include "core/log.h"
 #include "game/cheats.h"
+#include "game/crosshair.h"
 #include "game/rumble.h"
 #include "game/ui_patch.h"
 #include "kernel/kernel.h"
@@ -151,6 +152,7 @@ X86_FUNC(sub_001CFA00) {
 
 void WidescreenFrame() {  // game thread, as it reads the controllers
     CheatCodesFrame();
+    CrosshairFrame();
     if (const uint32_t game = kernel::R32(kMainObject))
         *static_cast<uint8_t*>(kernel::HostPtr(game + kGameWidescreen)) = app::Widescreen();
 }
