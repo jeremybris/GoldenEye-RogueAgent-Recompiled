@@ -26,6 +26,7 @@
 
 #include "core/diag.h"
 #include "gpu/backend.h"
+#include "gpu/interpolate.h"
 #include "gpu/pass_hlsl.h"
 #include "gpu/shaders.h"
 #include "gpu/target.h"
@@ -187,6 +188,7 @@ struct StageInfo {
 // a smaller depth surface's console size, above the address bits
 constexpr int kKeyWidthShift = 34;
 constexpr int kKeyHeightShift = 48;
+constexpr int kKeyViewShift = 62;  // g_view, below kMaxViews
 
 constexpr uint32_t kFillWireframe = 0x1B01;  // D3DFILL_WIREFRAME
 

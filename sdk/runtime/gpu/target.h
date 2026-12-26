@@ -13,6 +13,7 @@ struct TargetBase {
     bool depth = false;
     uint32_t gw = 0, gh = 0, w = 0, h = 0;
     uint32_t data = 0, bytes = 0;
+    uint32_t picture = 0;  // g_view it is drawn in
     uint64_t epoch = 0, sig = 0;  // last lock seen, guest memory as last matched
     bool drawn = false;           // the GPU wrote it since the last readback
     bool program_depth = false;   // only vertex programs wrote its depth since the clear

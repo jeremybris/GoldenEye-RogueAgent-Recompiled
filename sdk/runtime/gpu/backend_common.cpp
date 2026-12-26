@@ -327,7 +327,9 @@ bool LatchTargetWrite(WriteLatch& latch, TargetBase& t) {
 }
 
 // targets_ key of a surface's colour or depth target
-uint64_t TargetMapKey(uint32_t data, bool depth) { return uint64_t(data) << 1 | (depth ? 1 : 0); }
+uint64_t TargetMapKey(uint32_t data, bool depth) {
+    return uint64_t(g_view) << kKeyViewShift | uint64_t(data) << 1 | (depth ? 1 : 0);
+}
 
 // the pixels the CPU changed since the last Sync, opaque, the rest 0; t.read takes them
 std::vector<uint8_t> LatchCpuChanges(TargetBase& t) {

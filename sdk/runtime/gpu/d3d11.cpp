@@ -498,6 +498,7 @@ private:
     WriteLatch write_latch_;  // LatchTargetWrite's last look at a bound target
     std::unordered_map<uint64_t, Tex> textures_;  // by data address, a P8 texture's with its palette's above
     std::unordered_map<uint64_t, Tex> pack_textures_;  // texture pack images by key, kept for the run
+    uint32_t views_ = 1;  // g_views the targets were made for
     Target* bound_rt_ = nullptr;
     Target* bound_ds_ = nullptr;
     Target* draw_rt_ = nullptr;  // the draw's targets, the bound ones go when a texture's copy is drawn
@@ -1035,6 +1036,7 @@ Target* D3D11Backend::EnsureTarget(const Surface& s, bool depth) {
     if (!CreateTargetResource(t, s) || !CreateTargetViews(t)) return nullptr;
     g_perf.targets++;
     t.data = data;
+    t.picture = g_view;
     t.bytes = depth ? gw * gh * 4 : GuestPitch(gw) * gh;
     t.epoch = DirtyEpoch(data);
     t.sig = MemSig(data, t.bytes);
@@ -2464,6 +2466,10 @@ void D3D11Backend::ApplySettings() {
     float want = app::RenderScale(guest_h_);
     uint32_t msaa = app::Get().msaa;
     bool remake = hooks_ && hooks_->Settings();
+    if (g_views != views_) {
+        views_ = g_views;
+        remake = true;
+    }
     if (std::fabs(want - scale_) <= 1e-4f && msaa == msaa_set_ && !remake) return;
     ctx_->OMSetRenderTargets(0, nullptr, nullptr);
     targets_.clear();

@@ -92,10 +92,13 @@
       "id": "fps_cap",
       "label": "Max frame rate",
       "group": "Display",
-      "help": "The game's clock counts in 60ths of a second, so it cannot run faster than 60 without speeding up.",
+      "help": "The game itself runs at 60. Above that, the pictures between its frames are interpolated, which takes more from the graphics card. With V-Sync on, no more are made than the monitor shows.",
       "choices": [
         {"label": "30", "set": {"fps_cap": "30"}},
-        {"label": "60", "set": {"fps_cap": "60"}}
+        {"label": "60", "set": {"fps_cap": "60"}},
+        {"label": "120", "set": {"fps_cap": "120"}},
+        {"label": "180", "set": {"fps_cap": "180"}},
+        {"label": "240", "set": {"fps_cap": "240"}}
       ],
       "defaults": {"fps_cap": "60"}
     },

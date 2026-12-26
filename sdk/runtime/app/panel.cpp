@@ -60,7 +60,7 @@ const char* const kRendererNames[] = {"VULKAN"};
 constexpr uint32_t WM_KEYDOWN = kMsgKeyDown, WM_SYSKEYDOWN = 0x0104, WM_SYSKEYUP = 0x0105;
 constexpr uintptr_t VK_ESCAPE = 0x1B, VK_F10 = 0x79;
 #endif
-constexpr uint32_t kFpsCaps[] = {30, 60, 75, 90, 120, 144, 165, 240, 360, kFpsCapRefresh, 0};
+constexpr uint32_t kFpsCaps[] = {30, 60, 75, 90, 120, 144, 165, 180, 240, 360, kFpsCapRefresh, 0};
 // in DisplayMode order
 const char* const kDisplayModeNames[] = {"FULLSCREEN", "BORDERLESS", "WINDOWED"};
 const char* const kColourBlindNames[] = {"OFF", "PROTANOPIA", "DEUTERANOPIA", "TRITANOPIA"};

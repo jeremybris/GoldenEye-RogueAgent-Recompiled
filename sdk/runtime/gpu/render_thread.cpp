@@ -32,6 +32,7 @@
 #include "core/log.h"
 #include "gpu/backend.h"
 #include "gpu/capture.h"
+#include "gpu/interpolate.h"
 #include "gpu/simple_dirty.h"
 #include "kernel/kernel.h"
 #include "kernel/memory.h"
@@ -238,8 +239,7 @@ public:
         // the title records one frame while the one before it draws, on the GPU too: a GPU bound frame rate then paces
         // the game like a frame rate cap, and the frame times the game measures match the frames shown
         Wait(last_present_, WaitFor::Frame, nullptr);
-        if (presents_) inner_->WaitGpuFrame(presents_ - 1);
-        presents_++;
+        if (last_present_) inner_->WaitGpuFrame(first_shown_.load());
         last_present_ = id;
         if (!live_) return;
         if (inner_->Lost()) {
@@ -572,12 +572,27 @@ private:
             Batch* b;
             {
                 std::unique_lock lock(m_);
-                cv_.wait(lock, [&] { return stop_ || !queue_.empty(); });
+                while (!stop_ && queue_.empty()) {
+                    if (due_.empty()) {
+                        cv_.wait(lock);
+                        continue;
+                    }
+                    // the sleep ends up to a millisecond late, so the last of the wait is spent awake
+                    const auto wake = due_.front().at - std::chrono::milliseconds(2);
+                    if (Clock::now() < wake) {
+                        cv_.wait_until(lock, wake);
+                        continue;
+                    }
+                    lock.unlock();
+                    ShowDue();
+                    std::this_thread::yield();
+                    lock.lock();
+                }
                 if (queue_.empty()) break;
                 b = queue_.front();
                 queue_.pop_front();
             }
-            for (const Cmd& c : b->cmds) Execute(*b, c);
+            Play(*b);
             uint64_t id = b->id;
             b->cmds.clear();
             b->bytes.clear();
@@ -593,6 +608,100 @@ private:
         std::lock_guard lock(m_);
         exited_ = true;
         done_cv_.notify_all();
+    }
+
+    // The pictures between the title's frames are drawn from the same commands, a batch at a time: while the title has
+    // not been told that a batch is done, the memory its draws read stays as it is.
+    void Play(const Batch& b) {
+        if (g_views > 1) {
+            const size_t first = draws_.Count();
+            const State begin = state_;
+            for (uint32_t view = 1; view < g_views; view++) {
+                g_view = view;
+                size_t draw = first;
+                for (const Cmd& c : b.cmds) {
+                    ShowDue();
+                    if (c.op == Op::Draw) {
+                        if (view == 1) draws_.Add(state_, c.a, c.b, c.c, c.d ? b.bytes.data() + c.data : nullptr);
+                        draws_.Blend(draw, float(view) / float(g_views), state_);
+                        Execute(b, c);
+                        draws_.Restore(draw++, state_);
+                    } else if (c.op == Op::State || c.op == Op::Clear || c.op == Op::Copy || c.op == Op::Command) {
+                        Execute(b, c);
+                        state_.simple[kMCountEnable / 4] = 0;  // the title counts the pixels of its own frame
+                    }
+                }
+                state_ = begin;
+            }
+            g_view = 0;
+        }
+        for (const Cmd& c : b.cmds) {
+            ShowDue();
+            Execute(b, c);
+        }
+    }
+
+    // shows the next picture when its time has come
+    void ShowDue() {
+        if (due_.empty() || Clock::now() < due_.front().at) return;
+        if (state_.simple[kMCountEnable / 4]) return;  // a present would split the count
+        const Due d = due_.front();
+        due_.pop_front();
+        Show(d.front, d.view);
+    }
+
+    void Show(const Surface& front, uint32_t view) {
+        const uint32_t was = std::exchange(g_view, view);
+        inner_->Present(front);
+        g_view = was;
+        shown_++;
+    }
+
+    // the title's frame is drawn, and so are the pictures before it: they go up evenly over the time it stands for
+    void PresentFrame(const Cmd& c) {
+        const bool follows = g_views > 1 && draws_.EndFrame();
+        const uint32_t views = g_views, want = app::FramesPerTitleFrame();
+        if (want != views) draws_.Forget();
+        g_views = want;
+        if (c.a || capturing_ || views == 1 || want != views) {
+            due_.clear();
+            first_shown_ = shown_;
+            // a capture takes what lies between two presents: one picture a frame around it
+            static const char* view = std::getenv("XBE_CAPTURE_VIEW");  // diagnostic: an interpolated picture
+            if (c.a) g_capture = true;
+            Show(c.s1, capturing_ && view && follows ? std::min(uint32_t(std::atoi(view)), views - 1) : 0);
+            if (c.a) g_capture = false;  // a renderer already capturing leaves it
+            capturing_ = c.a != 0;
+            next_ = {};
+            return;
+        }
+        // Frames come at uneven times and go up at even ones, a little behind; a late one moves the beat
+        using namespace std::chrono;
+        constexpr auto kBehind = microseconds(1500);
+        const auto frame = nanoseconds(1000000000ull / app::kGame.max_fps);
+        const auto now = Clock::now();
+        if (now > next_ || next_ - now > frame) {
+            next_ = now + kBehind;
+            due_.clear();  // their time is over
+        }
+        // a frame that is early finds the last one's pictures waiting: they go up first, unless it was drawn over them
+        std::erase_if(due_, [&](const Due& d) { return d.front.data == c.s1.data; });
+        const size_t before = due_.size();
+        first_shown_ = shown_ + before;
+        next_ -= (next_ - now - kBehind) / 16;
+        for (uint32_t i = 0; i < views; i++) {
+            const bool own = i + 1 == views || !follows;
+            due_.push_back({next_ + frame * i / views, c.s1, own ? 0 : i + 1});
+        }
+        next_ += frame;
+        // the title waits for the first, so it stays no more than a frame ahead
+        for (size_t i = 0; i <= before; i++) {
+            const Due d = due_.front();
+            due_.pop_front();
+            while (Clock::now() + milliseconds(2) < d.at) std::this_thread::sleep_for(milliseconds(1));
+            while (Clock::now() < d.at) std::this_thread::yield();
+            Show(d.front, d.view);
+        }
     }
 
     void Execute(const Batch& b, const Cmd& c) {
@@ -614,9 +723,7 @@ private:
             case Op::Clear: inner_->Clear(state_, c.a, c.size ? data : nullptr, c.b, c.c, c.f, c.d); break;
             case Op::Copy: inner_->Copy(c.s1, c.s2, c.a, c.b, c.c, c.f, c.g); break;
             case Op::Present:
-                if (c.a) g_capture = true;
-                inner_->Present(c.s1);
-                if (c.a) g_capture = false;  // a renderer already capturing leaves it
+                PresentFrame(c);
                 break;
             case Op::Sync: inner_->Sync(c.a, 0); break;
             case Op::RecordLate: inner_->RecordLate(c.a); break;
@@ -665,10 +772,20 @@ private:
     std::unordered_set<uint32_t> read_;     // surfaces read back at least once
     std::unordered_set<uint64_t> logged_;   // perf diagnostic: read-backs named once, by address and kind
     uint64_t next_id_ = 0, last_present_ = 0;
-    uint64_t presents_ = 0;
 
     // the render thread
     State state_;
+    Interpolator draws_;
+    struct Due {
+        Clock::time_point at;
+        Surface front;
+        uint32_t view;
+    };
+    std::deque<Due> due_;      // pictures drawn and waiting for their time
+    Clock::time_point next_;   // when the next frame's first picture should go up
+    uint64_t shown_ = 0;       // pictures shown
+    std::atomic<uint64_t> first_shown_{0};  // the number of the title's last frame's first picture
+    bool capturing_ = false;
 
     std::mutex m_;
     std::condition_variable cv_, done_cv_;

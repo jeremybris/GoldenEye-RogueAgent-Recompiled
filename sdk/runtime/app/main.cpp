@@ -41,6 +41,7 @@
 #include "core/input.h"
 #include "core/log.h"
 #include "gpu/backend.h"
+#include "gpu/interpolate.h"
 #include "gpu/capture.h"
 #include "image_symbols.h"
 #include "kernel/kernel.h"
@@ -567,8 +568,8 @@ namespace {
 // the game window's monitor's refresh rate, read again each second (a mode change, a move to another monitor); 0
 // when unreadable
 uint32_t RefreshRate() {
-    static uint32_t rate = 0;
-    static ULONGLONG next = 0;
+    static std::atomic<uint32_t> rate = 0;
+    static std::atomic<ULONGLONG> next = 0;
     if (ULONGLONG now = GetTickCount64(); now >= next) {
         next = now + 1000;
         MONITORINFOEXW mi{};
@@ -589,11 +590,21 @@ uint32_t RefreshRate() { return DisplayRefresh(); }
 
 }  // namespace
 
+uint32_t FramesPerTitleFrame() {
+    const uint32_t max = kGame.max_fps, cap = Get().fps_cap;
+    if (!max || cap <= max) return 1;
+    uint32_t n = std::min(cap / max, gpu::kMaxViews);
+    // pictures the screen cannot show would hold the game up in V-Sync; 119 Hz is 120
+    if (const uint32_t hz = Get().vsync ? RefreshRate() : 0) n = std::clamp((hz + 2) / max, 1u, n);
+    return n;
+}
+
 void Pace() {
     using clock = std::chrono::steady_clock;
     static clock::time_point next = clock::now();
     uint32_t cap = Get().fps_cap;
     if (cap == kFpsCapRefresh) cap = RefreshRate();
+    if (kGame.max_fps) cap = std::min(cap ? cap : kGame.max_fps, kGame.max_fps);  // the rest are interpolated
     auto now = clock::now();
     if (!cap) {
         next = now;

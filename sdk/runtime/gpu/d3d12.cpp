@@ -384,7 +384,7 @@ private:
         std::vector<uint32_t> views;  // an RTV per level
         uint64_t written = 0;         // the newest level write it holds
     };
-    std::unordered_map<uint32_t, TargetMips> target_mips_;
+    std::unordered_map<uint64_t, TargetMips> target_mips_;  // by TargetMapKey
     ID3D12Resource* BindTargetMips(const TextureDesc& d, Target& t, D3D12_SHADER_RESOURCE_VIEW_DESC& sv);
     bool CreateTargetMips(TargetMips& m, const Target& t, uint32_t levels);
     void ReleaseTargetMips(TargetMips& m);
@@ -581,7 +581,7 @@ private:
     std::unordered_map<uint64_t, uint32_t> samplers_;
     uint32_t smp_used_ = 0;
     std::unordered_map<uint64_t, Target> targets_;
-    std::unordered_map<uint32_t, Target> depth_bits_;  // BindDepthBits' copies, by depth buffer address
+    std::unordered_map<uint64_t, Target> depth_bits_;  // BindDepthBits' copies, by the depth buffer's TargetMapKey
     uint64_t writes_ = 0;                               // targets drawn or cleared, for Target::written
     std::unordered_map<uint32_t, uint64_t> target_used_;  // target address to the frame it was last used
     std::array<UsedTarget, 4> recent_used_{};
@@ -615,6 +615,7 @@ private:
     uint8_t ramp_[768] = {};
     bool ramp_dirty_ = false;
     bool gamma_ = false;
+    uint32_t views_ = 1;  // g_views the targets were made for
     Target* bound_rt_ = nullptr;
     Target* bound_ds_ = nullptr;
     Target* draw_rt_ = nullptr;  // the draw's targets, the bound ones go when a texture's copy is drawn
@@ -1076,6 +1077,7 @@ Target* D3D12Backend::EnsureTarget(const Surface& s, bool depth) {
     // an empty pool drops the new resource with t
     if (!CreateTargetView(t)) return nullptr;
     t.data = slot.data;
+    t.picture = g_view;
     t.bytes = GuestPitch(slot.gw) * slot.gh;
     if (depth) t.bytes = slot.gw * slot.gh * 4;
     t.epoch = DirtyEpoch(slot.data);
@@ -1901,7 +1903,7 @@ ID3D12Resource* D3D12Backend::BindTargetMips(const TextureDesc& d, Target& t, D3
         level[levels++] = &it->second;
     }
     if (levels == 1) return nullptr;
-    TargetMips& m = target_mips_[d.data];
+    TargetMips& m = target_mips_[TargetMapKey(d.data, false)];
     if (m.res && (m.w != t.w || m.h != t.h || m.fmt != t.fmt || m.views.size() != levels)) ReleaseTargetMips(m);
     if (!m.res && !CreateTargetMips(m, t, levels)) return nullptr;
     if (m.written != newest) {
@@ -1932,7 +1934,7 @@ ID3D12Resource* D3D12Backend::BindDepthBits(const TextureDesc& d, Target& z, int
     // the texture reads the surface's rows from its start, at the surface's pitch
     uint32_t w = std::min(z.w, (z.w * d.width + z.gw - 1) / z.gw);
     uint32_t h = std::min(z.h, (z.h * d.height + z.gh - 1) / z.gh);
-    Target& b = depth_bits_[z.data];
+    Target& b = depth_bits_[TargetMapKey(z.data, true)];
     if (b.res && (b.w != w || b.h != h)) {
         CurrentFrame().garbage.push_back(b.res);
         free_rtv_.push_back(b.view);
@@ -1949,7 +1951,7 @@ ID3D12Resource* D3D12Backend::BindDepthBits(const TextureDesc& d, Target& z, int
         if (FAILED(dev_->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &td, b.state, &cv,
                                                  IID_PPV_ARGS(&b.res))) ||
             !CreateTargetView(b)) {
-            depth_bits_.erase(z.data);
+            depth_bits_.erase(TargetMapKey(z.data, true));
             return nullptr;
         }
     }
@@ -2199,7 +2201,7 @@ ID3D12Resource* D3D12Backend::BindTexture(const State& s, int stage, DrawTexture
     Target* z = nullptr;
     if (!fi.depth && !fi.swizzled && fi.bits == 32 && flat) {
         for (auto& [key, t] : targets_) {
-            if (!t.depth || t.data != d.data || !t.written || (z && z->written > t.written)) continue;
+            if (!t.depth || t.picture != g_view || t.data != d.data || !t.written || (z && z->written > t.written)) continue;
             // locked since: titles load pictures over a depth buffer they have done with
             if (DirtyEpoch(t.data) <= t.epoch) z = &t;
         }
@@ -3172,6 +3174,10 @@ void D3D12Backend::ApplySettings() {
     if (texturedumper::Update()) ReleasePackTextures();
     float want = app::RenderScale(guest_h_);
     bool remake = hooks_ && hooks_->Settings();
+    if (g_views != views_) {
+        views_ = g_views;
+        remake = true;
+    }
     uint32_t msaa = msaa_;
     if (app::Get().msaa != msaa_set_) {
         msaa_set_ = app::Get().msaa;

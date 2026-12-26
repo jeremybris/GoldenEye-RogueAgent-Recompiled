@@ -21,6 +21,7 @@
 #include "audio/audio.h"
 #include "core/log.h"
 #include "gpu/backend.h"
+#include "gpu/interpolate.h"
 
 namespace app {
 
@@ -61,7 +62,9 @@ Settings& Get() {
 }
 
 bool FpsCapAllowed(uint32_t cap) {
-    return !kGame.max_fps || (cap && cap != kFpsCapRefresh && cap <= kGame.max_fps);
+    const uint32_t max = kGame.max_fps;
+    if (!max) return true;
+    return cap && cap != kFpsCapRefresh && (cap <= max || (cap % max == 0 && cap / max <= gpu::kMaxViews));
 }
 
 void Load() {

@@ -38,7 +38,9 @@ struct GameInfo {
     void (*rumble)(int port, uint16_t& left, uint16_t& right);
     // xbe file name, SHA-1: other releases the executable runs, each from its own [xbe] named config
     std::vector<std::pair<const char*, const char*>> releases;
-    uint32_t max_fps = 0;  // more frames a second than this and the game itself runs too fast; 0 = no such limit
+    // more frames a second than this and the game itself runs too fast, 0 = no such limit; a frame rate of 2 to 4 times
+    // as much is made up with interpolated pictures (gpu/interpolate.h)
+    uint32_t max_fps = 0;
     float (*frame_aspect)();  // any thread: a wider shape the title draws for, null for the console's
     // render thread: a 3x3 matrix on the shown frame's linear colour, false for none; null for the colour blind setting
     bool (*frame_colour)(float m[9]);
