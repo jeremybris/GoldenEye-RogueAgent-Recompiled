@@ -563,8 +563,18 @@ X86_FUNC(sub_0014E7A0) {
     kernel::Return(ctx, 0, 1);
 }
 
+// 0x1AAAA0 (this = a player's states, or anyone's; event) has the state they are in act on an event. While the first to die
+// waits, their body still lies there, and what happens to it can start a melee move, which needs the gun they no longer have.
+X86_EXTERN_FUNC(__imp__sub_001AAAA0);
+X86_FUNC(sub_001AAAA0) {
+    constexpr uint32_t kOwner = 0x22C;
+    if (g_dead && CoopActive() && R32(ctx.ecx + kOwner) == g_dead && !G<uint8_t>(g_dead + kAlive)) return kernel::Return(ctx, 0, 1);
+    __imp__sub_001AAAA0(ctx, base);
+}
+
 // for testing: GE_COOP_KILL=15:1,30:0 kills player two 15 s after the start, player one after 30 s; 20:2 and 20:3 put them 12 m
-// away, 20:4 player two 12 m down
+// away, 20:4 player two 12 m down, 20:69 sends player two event 69 (shield broken; any from 30 up). GE_COOP_WAIT=12 has the dead
+// wait 12 s
 static void KillForTest(X86Context& ctx) {
     static const char* next = std::getenv("GE_COOP_KILL");
     static const char* t0 = std::getenv("GE_INPUT_T0");
@@ -576,6 +586,8 @@ static void KillForTest(X86Context& ctx) {
     if (std::sscanf(next, "%lf:%d", &at, &who) != 2 || now < at) return;
     next = std::strchr(next, ',') ? std::strchr(next, ',') + 1 : "";
     LOGR("coop: test does %d", who);
+    constexpr int kSend = 32, kFirstEvent = 30;
+    if (who >= kFirstEvent) return void(g_seen[1] && Virtual(ctx, g_seen[1] + kBody, kSend, {uint32_t(who), 0, 0}));
     if (who >= 2 && g_seen[1]) {
         const uint32_t player = g_seen[who == 2 ? 0 : 1];
         Scratch s(ctx, 64);
@@ -594,7 +606,8 @@ static void Respawn(X86Context& ctx, double seconds) {
     const float health = Health(ctx, other);
     g_safe = health <= 0 || health < g_health ? 0 : g_safe + seconds;
     g_health = health;
-    if (g_safe < kRespawnSeconds) return;
+    static const char* wait = std::getenv("GE_COOP_WAIT");
+    if (g_safe < (wait ? std::atof(wait) : kRespawnSeconds)) return;
     if (!g_dead) {  // the picture goes black for a while yet: enough of that
         if (G<uint8_t>(g_dying_state + kTimer)) G<float>(g_dying_state + kTimer + 4) = 0;
         return;
