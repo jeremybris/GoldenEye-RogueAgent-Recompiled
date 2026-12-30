@@ -3,11 +3,13 @@
 #include "common/mouse.h"
 #include "game/cheats.h"
 #include "game/crosshair.h"
+#include "game/hud.h"
 #include "game/ui_patch.h"
 #include "kernel/kernel.h"
 
 extern bool g_ge_skip_intro, g_ge_skip_mission_intros;  // src/game/hooks.cpp
 void GePadInput(int port, input::Pad& pad);  // pad_input.cpp: keyboard and scripted pad
+extern uint32_t g_ge_keyboard_layout;        // pad_input.cpp
 
 static bool Message(void* hwnd, uint32_t msg, uintptr_t wp, intptr_t lp, intptr_t* result) {
     return app::panel::Message(hwnd, msg, wp, lp, result) || mouse::Message(msg, lp, result);
@@ -31,6 +33,14 @@ static void FlagRow(const char* label, bool& flag) {
     app::Save();
 }
 
+static void KeyboardRow() {
+    static const char* const kNames[] = {"WASD", "ZQSD"};
+    if (int step = app::panel::OptionRow("KEYBOARD LAYOUT", kNames[g_ge_keyboard_layout == 1])) {
+        g_ge_keyboard_layout = uint32_t(app::panel::Wrap(g_ge_keyboard_layout == 1, step, 2));
+        app::Save();
+    }
+}
+
 static void GameRows() {
     app::panel::Section("GAME");
     const std::string speed = std::to_string(mouse::sensitivity) + "%";
@@ -39,7 +49,9 @@ static void GameRows() {
         app::Save();
     }
     FlagRow("INVERT MOUSE", mouse::invert_y);
+    KeyboardRow();
     FlagRow("CENTERED CROSSHAIR", g_ge_centered_crosshair);
+    FlagRow("ORIGINAL HUD", g_ge_original_hud);
     FlagRow("SKIP INTRO VIDEOS", g_ge_skip_intro);
     FlagRow("SKIP MISSION INTROS", g_ge_skip_mission_intros);
 }
@@ -60,7 +72,8 @@ static void RestoreCheatRows() {
 
 static void RestoreGameRows() {
     mouse::sensitivity = 100;
-    mouse::invert_y = g_ge_centered_crosshair = false;
+    g_ge_keyboard_layout = 0;
+    mouse::invert_y = g_ge_centered_crosshair = g_ge_original_hud = false;
     g_ge_skip_intro = true;
     g_ge_skip_mission_intros = false;
 }
@@ -111,6 +124,7 @@ const app::GameInfo app::kGame = {
     .options = {{"skip_intro", &g_ge_skip_intro, nullptr},  // game settings kept in the settings file
                 {"skip_mission_intros", &g_ge_skip_mission_intros, nullptr},
                 {"centered_crosshair", &g_ge_centered_crosshair, nullptr},
+                {"original_hud", &g_ge_original_hud, nullptr},
                 {"cheat_invincible", &g_ge_invincible, nullptr},
                 {"cheat_unlimited_ammo", &g_ge_unlimited_ammo, nullptr},
                 {g_cheat_codes[kFullHealth].setting, &g_cheat_codes[kFullHealth].on, nullptr},
@@ -121,6 +135,7 @@ const app::GameInfo app::kGame = {
                 {g_cheat_codes[kAllSkins].setting, &g_cheat_codes[kAllSkins].on, nullptr},
                 {g_cheat_codes[kOneLife].setting, &g_cheat_codes[kOneLife].on, nullptr},
                 {"widescreen", nullptr, &app::g_widescreen},
+                {"keyboard_layout", nullptr, &g_ge_keyboard_layout},
                 {"mouse_sensitivity", nullptr, &mouse::sensitivity},
                 {"mouse_invert_y", &mouse::invert_y, nullptr}},
     .load = nullptr,                      // reads more from the settings file's toml::table

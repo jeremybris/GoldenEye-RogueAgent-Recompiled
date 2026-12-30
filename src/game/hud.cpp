@@ -1,5 +1,8 @@
 // The HUD in widescreen. The game lays it out for a 640x480 screen and fits that, as a 4:3 box, into the middle of a wide
-// one. What belongs to a side of the box goes to the same side of the screen here; the middle stays.
+// one. What belongs to a side of the box goes to the same side of the screen here; the middle stays. Original HUD in Recomp
+// Settings leaves it all in the box.
+#include "game/hud.h"
+
 #include <cmath>
 
 #include "kernel/kernel.h"
@@ -7,6 +10,8 @@
 
 using kernel::G;
 using kernel::R32;
+
+bool g_ge_original_hud = false;
 
 constexpr uint32_t kMain = 0x487B68, kWidescreen = 0x631B;
 
@@ -24,7 +29,7 @@ constexpr float kBox = 3.0f / 4;    // of that, what the box takes
 constexpr int kDeep = 16;
 constexpr float kSide = 0.5f;       // of half the box: this far from the middle is at a side
 
-static bool Wide() { return G<uint8_t>(R32(kMain) + kWidescreen) != 0; }
+static bool Wide() { return !g_ge_original_hud && G<uint8_t>(R32(kMain) + kWidescreen) != 0; }
 static float Place(uint32_t part) { return G<float>(part + kX) + G<float>(part + kEdgeX); }
 
 // how much farther out a part goes: only the topmost one at a side, which takes along what is in it

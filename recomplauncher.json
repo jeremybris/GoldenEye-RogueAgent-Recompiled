@@ -175,6 +175,14 @@
       "defaults": {"centered_crosshair": "false"}
     },
     {
+      "id": "original_hud",
+      "label": "Original HUD",
+      "group": "Game",
+      "help": "In widescreen, keeps health, ammo and the rest of the HUD where the original has them, away from the edges of the screen.",
+      "choices": [{"label": "On", "set": {"original_hud": "true"}}, {"label": "Off", "set": {"original_hud": "false"}}],
+      "defaults": {"original_hud": "false"}
+    },
+    {
       "id": "skip_intro",
       "label": "Skip intro videos",
       "group": "Game",
@@ -226,6 +234,14 @@
       "help": "Moving the mouse up looks down.",
       "choices": [{"label": "On", "set": {"mouse_invert_y": "true"}}, {"label": "Off", "set": {"mouse_invert_y": "false"}}],
       "defaults": {"mouse_invert_y": "false"}
+    },
+    {
+      "id": "keyboard_layout",
+      "label": "Keyboard layout",
+      "group": "Controls",
+      "help": "The keys that move you. ZQSD is for French (AZERTY) keyboards; A then does what Q does in WASD.",
+      "choices": [{"label": "WASD", "set": {"keyboard_layout": "0"}}, {"label": "ZQSD", "set": {"keyboard_layout": "1"}}],
+      "defaults": {"keyboard_layout": "0"}
     },
     {
       "id": "cheat_code_full_health",

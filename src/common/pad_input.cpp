@@ -38,6 +38,8 @@ void WidescreenFrame();  // src/game/hooks.cpp
 #include "app/app.h"
 #endif
 
+uint32_t g_ge_keyboard_layout = 0;  // settings.toml: keyboard_layout, 0 WASD, 1 ZQSD
+
 namespace {
 
 enum : uint16_t { kUp = 1, kDown = 2, kLeft = 4, kRight = 8, kStart = 16, kBack = 32, kLThumb = 64, kRThumb = 128 };
@@ -126,6 +128,12 @@ bool Key(int vk) { return app::KeyHeld(vk); }
 bool Focused() { return true; }
 #endif
 
+// ZQSD, for French keyboards: the letters where W, A and Q are on others, so W is free and A does what Q did
+int LayoutKey(int vk) {
+    if (g_ge_keyboard_layout != 1) return vk;
+    return vk == 'W' ? 'Z' : vk == 'A' ? 'Q' : vk == 'Q' ? 'A' : vk;
+}
+
 int16_t Axis(int dir, int16_t current) { return dir > 0 ? 32767 : dir < 0 ? -32768 : current; }
 
 void PlayScript(int port, input::Pad& p) {
@@ -202,7 +210,7 @@ static void ReadPad(int port, input::Pad& p) {
     for (int vk = 1; vk < 256; ++vk) held[vk] = !Key(vk) ? 0 : held[vk] ? held[vk] : now;
     int dir[8] = {};
     auto apply = [&](const Bind& k, uint8_t mode) {
-        if (held[k.vk] != mode) return;
+        if (held[LayoutKey(k.vk)] != mode) return;
         CoopKeyboard();
         p.buttons |= k.button;
         if (k.analog >= kLSUp) dir[k.analog - kLSUp] = 1;

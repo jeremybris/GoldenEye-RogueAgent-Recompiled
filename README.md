@@ -77,11 +77,12 @@ The mouse turns the view directly, without the stick's ramp or dead zone. The ke
 | 1 2 3 4 | Hack, MRI, shield, throw | | |
 | Esc / Tab | Pause / BACK | | |
 
-Mouse sensitivity and Invert Mouse are in Recomp Settings.
+Mouse Sensitivity, Invert Mouse and Keyboard Layout are in Recomp Settings. **Keyboard Layout** set to ZQSD is for French (AZERTY) keyboards: Z Q S D move, and A does what Q does in the table. It changes while you play.
 
 ### Game
-- **Widescreen** - Automatic, On or Off, changed while you play. It is the game's own 16:9 mode: a wider view, with the HUD in proportion and moved out to the edges of the screen (the original leaves it where a 4:3 screen would end). Automatic turns it on when the resolution is wide. On in a 4:3 resolution, or Off in a wide one, adds black bars.
+- **Widescreen** - Automatic, On or Off, changed while you play. It is the game's own 16:9 mode: a wider view, with the HUD in proportion and moved out to the edges of the screen (see Original HUD). Automatic turns it on when the resolution is wide. On in a 4:3 resolution, or Off in a wide one, adds black bars.
 - **Centered Crosshair** - Puts the crosshair in the middle of the screen (off by default). The original game has it a third of the way down, and the whole view with it, so shots land on it either way. On, you see less of the floor and more of the ceiling, and the gun sits lower.
+- **Original HUD** - In widescreen, puts the HUD back where the original game has it: health, ammo, grenades and the rest end where a 4:3 screen would, away from the edges (off by default). No effect in 4:3.
 - **Skip Intro Videos** - Leaves out the logo movies and the opening story movie (on by default). **Skip Mission Intros** leaves out the story movie before every later mission too.
 
 ### Cheats
@@ -166,7 +167,9 @@ On Linux, with a software Vulkan driver under X11 and keyboard and mouse: the fi
 
 Split-screen campaign, with scripted input: in all 19 levels joining, a fight, a death and coming back, over the three renderers. Leaving and joining again, both players dead, pausing, Restart Level, Quit, the second controller unplugged, one controller with the keyboard, player two's gun, grenades and eye powers, Invincibility and Unlimited Ammo, 120 fps, and on Linux joining, coming back and leaving. Not checked yet: real controllers, finishing a mission, a checkpoint saved and loaded and a movie inside a mission with two players, and player two picking up weapons.
 
-The HUD at the edges in widescreen: all 19 campaign levels over the three renderers, the split-screen campaign, a system link match, Widescreen switched both ways during a level, and 4:3 left as it was; on Linux one level, alone and in split screen. Not checked yet: a match with four players on one screen.
+The HUD at the edges in widescreen: all 19 campaign levels over the three renderers, the split-screen campaign, a system link match, Widescreen switched both ways during a level, 4:3 left as it was, and Original HUD alone, in split screen and in a match, switched both ways during a level; on Linux one level, alone and in split screen. Not checked yet: a match with four players on one screen.
+
+Keyboard Layout: on Linux with a French layout and real key presses, every moved key in a level and in the menus, switched during a level; on Windows only the setting itself.
 
 Not checked yet: a full playthrough, moving from one mission to the next, the original's split-screen multiplayer, system link, a real controller, Recomp Settings with the game as extracted files instead of a disc image, a full 7.3 GB disc dump, RecompLauncher itself, and Linux with a real graphics card, a controller or Wayland. Xbox Live does not work.
 
