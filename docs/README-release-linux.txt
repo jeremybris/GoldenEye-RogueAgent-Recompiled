@@ -3,7 +3,8 @@ An unofficial native Linux port of the original Xbox version of GoldenEye: Rogue
 https://github.com/jeremybris/GoldenEye-RogueAgent-Recompiled
 
 This download contains NO game code and NO game data. You need your own copy of the game:
-a disc image (.iso) of GoldenEye: Rogue Agent (USA) for the original Xbox, made from your own disc.
+a disc image (.iso) of GoldenEye: Rogue Agent for the original Xbox, made from your own disc: the USA
+release, or the European one in English, Italian, Dutch and Swedish.
 Not affiliated with or endorsed by Electronic Arts, MGM, Danjaq or Microsoft.
 
 

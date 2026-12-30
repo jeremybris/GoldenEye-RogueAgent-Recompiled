@@ -1,6 +1,6 @@
 // The game in its folder, assets unless the config's [xbe] path names another: its files, or a disc image (.iso) with
 // this executable's xbe on it. The xbe must be the one this executable was recompiled from; another release's would run
-// its own data under this code.
+// its own data under this code, unless the game adapts it (GameInfo::adapt).
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -117,8 +117,10 @@ bool FindGame(GameFiles& game) {
     fs::path other_name;
     auto consider = [&](const fs::path& name, std::vector<uint8_t> xbe, std::unique_ptr<kernel::Disc> disc) {
         std::string sha = Sha1(xbe);
-        bool match = Runs(sha);
-        LOGR("Game: %s in %s, sha1 %s%s", IMAGE_XBE, name.string().c_str(), sha.c_str(), match ? "" : ", another release");
+        bool adapted = !Runs(sha) && kGame.adapt && kGame.adapt(sha, xbe);
+        bool match = adapted || Runs(sha);
+        LOGR("Game: %s in %s, sha1 %s%s", IMAGE_XBE, name.string().c_str(), sha.c_str(),
+             adapted ? ", another release, adapted" : match ? "" : ", another release");
         if (match) {
             game = {assets, std::move(xbe)};
             kernel::MountDisc(std::move(disc));

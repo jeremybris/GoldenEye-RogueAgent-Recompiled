@@ -38,6 +38,10 @@ if ($Slot -ge 0) {   # a copy of its own (hard links to the build), so captures 
         $t = Join-Path $out $f; if (Test-Path $t) { Remove-Item -LiteralPath $t -Force }
         New-Item -ItemType HardLink -Path $t -Target (Join-Path $build $f) | Out-Null
     }
+    foreach ($f in 'GoldenEyeRA.dll', 'GoldenEyeRA_built.txt') {   # GE_CODE: a folder whose game code was built from the disc GE_ISO
+        $t = Join-Path $out $f; if ($f -like '*.txt' -and (Test-Path $t)) { Remove-Item -LiteralPath $t -Force }
+        if ($env:GE_CODE) { if (Test-Path $t) { Remove-Item -LiteralPath $t -Force }; New-Item -ItemType HardLink -Path $t -Target (Join-Path $env:GE_CODE $f) | Out-Null }
+    }
     $s = "display_mode = 'windowed'`nwidth = 1280`nheight = 720`nrenderer = 'd3d12'`n"   # the tests' own, whatever the player has set
     $s = ($s -replace '(?m)^pause_on_focus_loss.*\r?\n', '') + "`npause_on_focus_loss = false`n" + ($Set -replace ',', "`n") + "`n"   # captures run in the background
     if ($env:DISPLAY_MODE) { $s = $s -replace "display_mode = '\w+'", "display_mode = '$env:DISPLAY_MODE'" }   # borderless: frame times as the player has them
@@ -55,7 +59,8 @@ $env:GE_INPUT_T0 = [string][DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()   #
 $env:XBE_CAPTURE_DIR = 'capture'
 $env:GE_LEVEL = $Level   # e.g. 1_3: starts in that level (src\game\hooks.cpp)
 Remove-Item $cap, (Join-Path $out 'logs'), (Join-Path $out 'CrashDumps') -Recurse -Force -ErrorAction SilentlyContinue
-$p = Start-Process -FilePath (Join-Path $out 'GoldenEyeRA.exe') -WorkingDirectory $out -PassThru
+$iso = @{}; if ($env:GE_ISO) { $iso.ArgumentList = "--game `"$env:GE_ISO`"" }   # another disc image than the build's
+$p = Start-Process -FilePath (Join-Path $out 'GoldenEyeRA.exe') -WorkingDirectory $out -PassThru @iso
 $start = Get-Date
 $pending = @($Keys -split ',' | Where-Object { $_ } | ForEach-Object { $kv = $_ -split ':'; [pscustomobject]@{ T = [double]$kv[0]; K = [int]$kv[1] } } | Sort-Object T)
 function Send-Due([double]$until) {

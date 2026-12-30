@@ -6,7 +6,7 @@
   "inputs": [
     {
       "id": "game",
-      "label": "Your disc image (.iso) of GoldenEye: Rogue Agent (USA) for the original Xbox, or a folder of its files with default.xbe",
+      "label": "Your disc image (.iso) of GoldenEye: Rogue Agent (USA, or Europe in English, Italian, Dutch and Swedish) for the original Xbox, or a folder of its files with default.xbe",
       "help": "Made from your own disc. A full disc dump and a game-partition image (XISO) both work. Other releases are not supported.",
       "formats": [{"type": "file", "extensions": ["iso"]}, {"type": "folder"}],
       "check": {"xdvdfs": "default.xbe", "file": "default.xbe"},

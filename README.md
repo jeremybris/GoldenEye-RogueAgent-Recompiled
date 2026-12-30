@@ -4,7 +4,7 @@ NEW: Play the entire campaign in split-screen co-op.
 
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
-An unofficial native Windows and Linux port of the original Xbox version of GoldenEye: Rogue Agent (USA), with extended graphics options and other enhancements.
+An unofficial native Windows and Linux port of the original Xbox version of GoldenEye: Rogue Agent, with extended graphics options and other enhancements.
 
 This port was created using the [Xbox XBE Recomp](https://github.com/TGP482/XboxXBE-Recomp) tool.
 
@@ -15,7 +15,7 @@ This port was created using the [Xbox XBE Recomp](https://github.com/TGP482/Xbox
 
 Download `GoldenEyeRA-<version>-Windows-x64.zip` from [Releases](https://github.com/jeremybris/GoldenEye-RogueAgent-Recompiled/releases) and extract all of it into a folder you can write to. To build it yourself instead, see [Building](#building).
 
-- Put your game files in the `assets` folder. This can be an ISO, or the extracted data files.
+- Put your game files in the `assets` folder. This can be an ISO, or the extracted data files. The USA release and the European one in English, Italian, Dutch and Swedish both work. The European disc asks for the language at each start, as on the console.
 - Run `GoldenEyeRA.exe`. The first start compiles the game's code for your PC, this only happens once.
 - Recomp settings are in the game's own menus: pause and choose **Options > Recomp Settings**, or **Profile Options > Recomp Settings** in the main menu. F10 opens them anywhere.
 - **Quit Game**, the last row of the main menu, closes the game. From a level, pause and choose **Quit** first: that goes to the main menu.
@@ -135,7 +135,7 @@ These steps are for Windows, see [Building on Linux](#building-on-linux) for the
 Clone this repository using [Git](https://git-scm.com/).
 
 ### 2. Add the Required Game Files
-Place your extracted game data files in the `assets` folder. `default.xbe` must be there, with the game's folders beside it.
+Place your extracted game data files in the `assets` folder. `default.xbe` must be there, with the game's folders beside it. Building needs the USA release; the finished program then runs the European one as well.
 
 ### 3. Install Dependencies
 Install Visual Studio 2022 with **Desktop development with C++**, **C++ Clang tools for Windows** and **C++ CMake tools for Windows** (`build.bat` offers to add the last two).
@@ -154,7 +154,7 @@ Run `release.bat v0.1.0` with the release's version (needs [7-Zip](https://www.7
      wayland-protocols libegl-dev libgl-dev libgles-dev libdrm-dev libgbm-dev libdecor-0-dev libasound2-dev \
      libpulse-dev libpipewire-0.3-dev libdbus-1-dev libudev-dev
    ```
-2. Run `GE_ISO="<your image>.iso" tools/build.sh`. It takes `default.xbe` from your disc image and writes `GoldenEyeRA`, `libdxcompiler.so` and `compiler` to `out/build/linux-release`.
+2. Run `GE_ISO="<your image>.iso" tools/build.sh`. It takes `default.xbe` from your disc image, which must be the USA release, and writes `GoldenEyeRA`, `libdxcompiler.so` and `compiler` to `out/build/linux-release`.
 3. Start `out/build/linux-release/GoldenEyeRA --game "<your image>.iso"`. The first start compiles the game's code.
 
 `tools/package-linux.sh v0.1.4 --llvm /usr/lib/llvm-15` packs a release with that Clang and LLD in it. A build runs on systems with the glibc of the one it was built on or newer, so releases are built on Ubuntu 22.04. `tools/package-appimage.sh GoldenEyeRA-v0.1.4-Linux-x64.tar.xz` then makes the AppImage of it (needs `squashfs-tools`).
@@ -165,11 +165,13 @@ Checked with scripted input on Direct3D 12: all 19 campaign levels and 32 multip
 
 On Linux, with a software Vulkan driver under X11 and keyboard and mouse: the first start's compiling, the menus, a new profile to the first mission, three other missions for a short while, saving and loading a profile, Recomp Settings with F10, borderless and windowed, sound reaching the output, and Quit Game. A virtual Xbox controller played in a mission and changed Recomp Settings. A held skipped a mission's intro, and shots from the right hand were seen for vibration. With the arguments and folder RecompLauncher gives it: a wrong copy refused, compiling, cut short and started again, every setting read from its file, and a start as far as the movie that plays when the title screen is left alone. The AppImage, run as it is and unpacked the way RecompLauncher does it: the first start or setup step, then the title screen.
 
-Split-screen campaign, with scripted input: in all 19 levels joining, a fight, a death and coming back, over the three renderers. Leaving and joining again, both players dead, pausing, Restart Level, Quit, the second controller unplugged, one controller with the keyboard, player two's gun, grenades and eye powers, Invincibility and Unlimited Ammo, 120 fps, and on Linux joining, coming back and leaving. Not checked yet: real controllers, finishing a mission, a checkpoint saved and loaded and a movie inside a mission with two players, and player two picking up weapons.
+Split-screen campaign, with scripted input: in all 19 levels joining, a fight, a death and coming back, over the three renderers. Leaving and joining again, both players dead, pausing, Restart Level, Quit, the second controller unplugged, one controller with the keyboard, player two's gun, grenades and eye powers, Invincibility and Unlimited Ammo, 120 fps, what can still happen to a dead player's body before they come back, and on Linux joining, coming back and leaving. Not checked yet: real controllers, finishing a mission, a checkpoint saved and loaded and a movie inside a mission with two players, and player two picking up weapons.
 
 The HUD at the edges in widescreen: all 19 campaign levels over the three renderers, the split-screen campaign, a system link match, Widescreen switched both ways during a level, 4:3 left as it was, and Original HUD alone, in split screen and in a match, switched both ways during a level; on Linux one level, alone and in split screen. Not checked yet: a match with four players on one screen.
 
 Keyboard Layout: on Linux with a French layout and real key presses, every moved key in a level and in the menus, switched during a level; on Windows only the setting itself.
+
+The European disc: the language menu, the menus and the first mission in Italian and Swedish, a profile saved with the USA disc, Recomp Settings from the pause menu, quitting to the main menu, and all 19 campaign levels with a second player joining, over the three renderers; on Linux the first start's compiling, the title screen in Italian and one level. Not checked yet: multiplayer and the movies with it.
 
 Not checked yet: a full playthrough, moving from one mission to the next, the original's split-screen multiplayer, system link, a real controller, Recomp Settings with the game as extracted files instead of a disc image, a full 7.3 GB disc dump, RecompLauncher itself, and Linux with a real graphics card, a controller or Wayland. Xbox Live does not work.
 

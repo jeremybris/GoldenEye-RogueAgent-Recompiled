@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -45,6 +46,9 @@ struct GameInfo {
     // render thread: a 3x3 matrix on the shown frame's linear colour, false for none; null for the colour blind setting
     bool (*frame_colour)(float m[9]);
     uint32_t (*language)();  // the console's language, an XC_LANGUAGE id, null for English
+    // another release's IMAGE_XBE made into one laid out as the release this port was made from; false when it is not one
+    // the port knows, null for none
+    bool (*adapt)(const std::string& sha1, std::vector<uint8_t>& xbe);
 };
 extern const GameInfo kGame;
 
