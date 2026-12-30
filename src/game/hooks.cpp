@@ -8,6 +8,7 @@
 #include "common/mouse.h"
 #include "core/host_file.h"
 #include "core/log.h"
+#include "game/auto_aim.h"
 #include "game/cheats.h"
 #include "game/crosshair.h"
 #include "game/rumble.h"
@@ -111,12 +112,14 @@ static void AddToStep(uint32_t esp, uint8_t* base, float& amount) {
 
 X86_EXTERN_FUNC(__imp__sub_00160BE0);
 X86_FUNC(sub_00160BE0) {
+    AutoAimStep(ctx.esp);
     if (g_mouse_across != 0) AddToStep(ctx.esp, base, g_mouse_across);
     __imp__sub_00160BE0(ctx, base);
 }
 
 X86_EXTERN_FUNC(__imp__sub_00160DC0);
 X86_FUNC(sub_00160DC0) {
+    AutoAimStep(ctx.esp);
     if (g_mouse_up != 0) AddToStep(ctx.esp, base, g_mouse_up);
     __imp__sub_00160DC0(ctx, base);
 }

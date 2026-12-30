@@ -2,8 +2,10 @@
 #include "app/panel.h"
 #include "common/europe.h"
 #include "common/mouse.h"
+#include "game/auto_aim.h"
 #include "game/cheats.h"
 #include "game/crosshair.h"
+#include "game/field_of_view.h"
 #include "game/hud.h"
 #include "game/ui_patch.h"
 #include "kernel/kernel.h"
@@ -24,6 +26,11 @@ static void DisplayRows() {
     static const char* const kNames[] = {"AUTOMATIC", "ON", "OFF"};
     if (int step = app::panel::OptionRow("WIDESCREEN", kNames[app::g_widescreen < 3 ? app::g_widescreen : 0])) {
         app::g_widescreen = uint32_t(app::panel::Wrap(int(app::g_widescreen), step, 3));
+        app::Save();
+    }
+    const std::string fov = std::to_string(g_ge_field_of_view) + (g_ge_field_of_view == kOriginalFov ? " (ORIGINAL)" : "");
+    if (int step = app::panel::OptionRow("FIELD OF VIEW", fov.c_str())) {
+        g_ge_field_of_view = uint32_t(app::panel::StepRange(int(g_ge_field_of_view), kMinFov, kMaxFov, 5, step));
         app::Save();
     }
 }
@@ -51,6 +58,7 @@ static void GameRows() {
     }
     FlagRow("INVERT MOUSE", mouse::invert_y);
     KeyboardRow();
+    FlagRow("AUTO AIM", g_ge_auto_aim);
     FlagRow("CENTERED CROSSHAIR", g_ge_centered_crosshair);
     FlagRow("ORIGINAL HUD", g_ge_original_hud);
     FlagRow("SKIP INTRO VIDEOS", g_ge_skip_intro);
@@ -75,7 +83,7 @@ static void RestoreGameRows() {
     mouse::sensitivity = 100;
     g_ge_keyboard_layout = 0;
     mouse::invert_y = g_ge_centered_crosshair = g_ge_original_hud = false;
-    g_ge_skip_intro = true;
+    g_ge_skip_intro = g_ge_auto_aim = true;
     g_ge_skip_mission_intros = false;
 }
 
@@ -106,7 +114,7 @@ static void Init() {
         .button = {0.17f, 0.14f, 0.08f, 1.0f},
         .button_hovered = {0.45f, 0.38f, 0.20f, 1.0f},
     });
-    app::panel::AddRows({"RESOLUTION", DisplayRows, [] { app::g_widescreen = 0; }});
+    app::panel::AddRows({"RESOLUTION", DisplayRows, [] { app::g_widescreen = 0; g_ge_field_of_view = kOriginalFov; }});
     app::panel::AddRows({"AUDIO MODE", GameRows, RestoreGameRows});
     app::panel::AddTab({kCheatTab, CheatRows, RestoreCheatRows});
     InstallUiPatches();
@@ -124,6 +132,7 @@ const app::GameInfo app::kGame = {
     .images = {{"default.xbe", "GoldenEyeRA"}},  // each recompiled xbe and its exe, for title launches
     .options = {{"skip_intro", &g_ge_skip_intro, nullptr},  // game settings kept in the settings file
                 {"skip_mission_intros", &g_ge_skip_mission_intros, nullptr},
+                {"auto_aim", &g_ge_auto_aim, nullptr},
                 {"centered_crosshair", &g_ge_centered_crosshair, nullptr},
                 {"original_hud", &g_ge_original_hud, nullptr},
                 {"cheat_invincible", &g_ge_invincible, nullptr},
@@ -136,6 +145,7 @@ const app::GameInfo app::kGame = {
                 {g_cheat_codes[kAllSkins].setting, &g_cheat_codes[kAllSkins].on, nullptr},
                 {g_cheat_codes[kOneLife].setting, &g_cheat_codes[kOneLife].on, nullptr},
                 {"widescreen", nullptr, &app::g_widescreen},
+                {"field_of_view", nullptr, &g_ge_field_of_view},
                 {"keyboard_layout", nullptr, &g_ge_keyboard_layout},
                 {"mouse_sensitivity", nullptr, &mouse::sensitivity},
                 {"mouse_invert_y", &mouse::invert_y, nullptr}},

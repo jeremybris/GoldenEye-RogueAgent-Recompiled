@@ -175,6 +175,22 @@
       "defaults": {"centered_crosshair": "false"}
     },
     {
+      "id": "field_of_view",
+      "label": "Field of view",
+      "group": "Game",
+      "help": "How much you see to the sides, in degrees across a 4:3 screen; widescreen shows more. The original game has 70. Scopes zoom as always.",
+      "slider": {"key": "field_of_view", "min": 60, "max": 110, "step": 5, "format": "%.0f"},
+      "defaults": {"field_of_view": "70"}
+    },
+    {
+      "id": "auto_aim",
+      "label": "Auto aim",
+      "group": "Game",
+      "help": "Off, the view no longer turns along with an enemy under the crosshair, and shots go straight at the crosshair. Off also overrules Auto-Aim in the game's Controller Options.",
+      "choices": [{"label": "On", "set": {"auto_aim": "true"}}, {"label": "Off", "set": {"auto_aim": "false"}}],
+      "defaults": {"auto_aim": "true"}
+    },
+    {
       "id": "original_hud",
       "label": "Original HUD",
       "group": "Game",
