@@ -16,11 +16,11 @@ bool g_ge_original_hud = false;
 constexpr uint32_t kMain = 0x487B68, kWidescreen = 0x631B;
 
 // of a part of the HUD: a tree, each placed from the middle of the one above, or from the edge of it by the offset
-constexpr uint32_t kX = 0x10, kEdgeX = 0x30, kWidth = 0x44, kScaleX = 0x50, kParent = 0x5C, kFlags = 0xFC;
+constexpr uint32_t kX = 0x10, kEdgeX = 0x30, kWidth = 0x44, kScaleX = 0x50, kParent = 0x5C, kChildren = 0x60, kFlags = 0xFC;
+constexpr uint32_t kPart = 8;      // of a list's node: the part
 constexpr uint32_t kFree = 0x800;  // goes by the whole screen: crosshair, scope lines
 constexpr uint32_t kDamageArcs = 0x409CA8;  // lie on a circle around the crosshair
 constexpr uint32_t kMessages = 0x40AAC0;    // a multiplayer match's, a wide panel written from its left edge
-constexpr int kUpdate = 4;                  // virtual: it and its children work out their corners again
 
 constexpr uint32_t kMatrix = 0x8F0840, kMiddle = 0x8F0870;  // from the box to pixels of the view: across, its middle
 constexpr uint32_t kScreen = 0x488AD0 + 0x4F0, kView = 0x120, kViewWidth = 0x18;
@@ -72,11 +72,20 @@ X86_FUNC(sub_001BBFA0) {
     x = was;
 }
 
+// has a part and all in it work out their corners again. The virtual that does so too, number 4, is for once after loading:
+// some parts gather their children in lists there, and with those in twice the eye's powers no longer show which is picked.
+static void Refresh(X86Context& ctx, uint32_t part) {
+    ctx.ecx = part;
+    kernel::CallGuest(ctx, 0x1BB810, {});
+    const uint32_t head = R32(part + kChildren);
+    for (uint32_t node = R32(head); node != head; node = R32(node)) Refresh(ctx, R32(node + kPart));
+}
+
 // 0x1BAB80 (this = a HUD's parts, two lists) draws a HUD. Parts at rest keep their corners, so a change of shape has to
 // reach every one, in each of up to four HUDs.
 X86_EXTERN_FUNC(__imp__sub_001BAB80);
 X86_FUNC(sub_001BAB80) {
-    constexpr uint32_t kLists = 4, kListSize = 20, kPart = 8;
+    constexpr uint32_t kLists = 4, kListSize = 20;
     static bool wide = false;
     static int left = 0;
     if (wide != Wide()) {
@@ -88,10 +97,7 @@ X86_FUNC(sub_001BAB80) {
         const X86Context saved = ctx;
         for (uint32_t list = saved.ecx + kLists; list != saved.ecx + kLists + 2 * kListSize; list += kListSize) {
             const uint32_t head = R32(list);
-            for (uint32_t node = R32(head); node != head; node = R32(node)) {
-                ctx.ecx = R32(node + kPart);
-                kernel::CallGuest(ctx, R32(R32(ctx.ecx) + 4 * kUpdate), {});
-            }
+            for (uint32_t node = R32(head); node != head; node = R32(node)) Refresh(ctx, R32(node + kPart));
         }
         ctx = saved;
     }

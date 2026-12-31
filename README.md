@@ -171,7 +171,7 @@ Split-screen campaign, with scripted input: in all 19 levels joining, a fight, a
 
 Field of View and Auto Aim: all 19 campaign levels over the three renderers at 110 degrees with Auto Aim off, and one level at 60, 70, 90 and 110. With the same mouse movement, the view follows a guard with Auto Aim on and stays where it was pointed with it off; the same for the game's own Auto-Aim. A rifle's scope at 70 and 110, Field of View with Centered Crosshair and in split screen, both rows changed in the menu during a level, and one level on Linux. Not checked yet: a match, the European disc, and Auto Aim off in split screen.
 
-The HUD at the edges in widescreen: all 19 campaign levels over the three renderers, the split-screen campaign, a system link match, Widescreen switched both ways during a level, 4:3 left as it was, and Original HUD alone, in split screen and in a match, switched both ways during a level; on Linux one level, alone and in split screen. Not checked yet: a match with four players on one screen.
+The HUD at the edges in widescreen: all 19 campaign levels over the three renderers, the split-screen campaign, a system link match, Widescreen switched both ways during a level, 4:3 left as it was, and Original HUD alone, in split screen and in a match, switched both ways during a level; on Linux one level, alone and in split screen. Not checked yet: a match with four players on one screen. The picked eye power shows large in every level that has it, in split screen for each player, and after switching Original HUD or Widescreen during a level.
 
 Keyboard Layout: on Linux with a French layout and real key presses, every moved key in a level and in the menus, switched during a level; on Windows only the setting itself.
 
