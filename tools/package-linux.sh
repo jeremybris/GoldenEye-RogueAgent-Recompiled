@@ -40,7 +40,7 @@ cp "$root/LICENSE" "$stage/LICENSE.txt"
 cp "$root/docs/README-release-linux.txt" "$stage/README.txt"
 # RecompLauncher reads this from the top of the archive, beside the executable: it must be in every release
 cp "$root/recomplauncher.json" "$stage/"
-echo "Copy your own GoldenEye: Rogue Agent (USA or Europe) Xbox disc image (.iso) into this folder, then start GoldenEyeRA." \
+echo "Copy your own GoldenEye: Rogue Agent (USA, Europe or Spain) Xbox disc image (.iso) into this folder, then start GoldenEyeRA." \
     > "$stage/assets/PUT YOUR DISC IMAGE HERE.txt"
 
 if [ -n "$llvm" ]; then

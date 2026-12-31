@@ -159,5 +159,5 @@ const app::GameInfo app::kGame = {
     .pad = GePadInput,                    // keyboard as port 0, scripted pad (pad_input.cpp)
     .rumble = nullptr,                    // changes a rumble before it is set
     .max_fps = 60,                        // its clock counts 1/60 s and takes each frame for one at least
-    .adapt = AdaptEurope,                 // the European disc's program (europe.cpp)
+    .adapt = AdaptEurope,                 // the European discs' program (europe.cpp)
 };

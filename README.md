@@ -15,7 +15,7 @@ This port was created using the [Xbox XBE Recomp](https://github.com/TGP482/Xbox
 
 Download `GoldenEyeRA-<version>-Windows-x64.zip` from [Releases](https://github.com/jeremybris/GoldenEye-RogueAgent-Recompiled/releases) and extract all of it into a folder you can write to. To build it yourself instead, see [Building](#building).
 
-- Put your game files in the `assets` folder. This can be an ISO, or the extracted data files. The USA release and the European one in English, Italian, Dutch and Swedish both work. The European disc asks for the language at each start, as on the console.
+- Put your game files in the `assets` folder. This can be an ISO, or the extracted data files. Three releases work: the USA one, the European one in English, Italian, Dutch and Swedish, and the Spanish one (GoldenEye: Agente Corrupto). The European disc asks for the language at each start, as on the console.
 - Run `GoldenEyeRA.exe`. The first start compiles the game's code for your PC, this only happens once.
 - Recomp settings are in the game's own menus: pause and choose **Options > Recomp Settings**, or **Profile Options > Recomp Settings** in the main menu. F10 opens them anywhere.
 - **Quit Game**, the last row of the main menu, closes the game. From a level, pause and choose **Quit** first: that goes to the main menu.
@@ -137,7 +137,7 @@ These steps are for Windows, see [Building on Linux](#building-on-linux) for the
 Clone this repository using [Git](https://git-scm.com/).
 
 ### 2. Add the Required Game Files
-Place your extracted game data files in the `assets` folder. `default.xbe` must be there, with the game's folders beside it. Building needs the USA release; the finished program then runs the European one as well.
+Place your extracted game data files in the `assets` folder. `default.xbe` must be there, with the game's folders beside it. Building needs the USA release; the finished program then runs the European and the Spanish one as well.
 
 ### 3. Install Dependencies
 Install Visual Studio 2022 with **Desktop development with C++**, **C++ Clang tools for Windows** and **C++ CMake tools for Windows** (`build.bat` offers to add the last two).
@@ -176,6 +176,8 @@ The HUD at the edges in widescreen: all 19 campaign levels over the three render
 Keyboard Layout: on Linux with a French layout and real key presses, every moved key in a level and in the menus, switched during a level; on Windows only the setting itself.
 
 The European disc: the language menu, the menus and the first mission in Italian and Swedish, a profile saved with the USA disc, Recomp Settings from the pause menu, quitting to the main menu, and all 19 campaign levels with a second player joining, over the three renderers; on Linux the first start's compiling, the title screen in Italian and one level. Not checked yet: multiplayer and the movies with it.
+
+The Spanish disc: the first start's compiling, the intro videos, the title screen, the menus and the first mission in Spanish, Recomp Settings from the pause menu, quitting to the main menu, and all 19 campaign levels with a second player joining, over the three renderers; on Linux the first start's compiling, the title screen and one level. Not checked yet: multiplayer with it.
 
 Not checked yet: a full playthrough, moving from one mission to the next, the original's split-screen multiplayer, system link, a real controller, Recomp Settings with the game as extracted files instead of a disc image, a full 7.3 GB disc dump, RecompLauncher itself, and Linux with a real graphics card, a controller or Wayland. Xbox Live does not work.
 
